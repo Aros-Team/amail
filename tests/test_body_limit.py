@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.types import Message, Scope
 
 from amail.main import MAX_BODY_BYTES, BodyLimitMiddleware
 
@@ -48,7 +49,7 @@ async def _dispatch_raw(
     """
     received = False
 
-    async def _receive() -> dict[str, Any]:
+    async def _receive() -> Message:
         """Return the body as a single ASGI message."""
         nonlocal received
         if not received:
@@ -56,13 +57,13 @@ async def _dispatch_raw(
             return {"type": "http.request", "body": body, "more_body": False}
         return {"type": "http.disconnect"}
 
-    sent: list[dict[str, Any]] = []
+    sent: list[Message] = []
 
-    async def _send(message: dict[str, Any]) -> None:
+    async def _send(message: Message) -> None:
         """Collect sent messages (response headers + body)."""
         sent.append(message)
 
-    scope: dict[str, Any] = {
+    scope: Scope = {
         "type": "http",
         "method": "POST",
         "path": "/echo",
@@ -85,7 +86,7 @@ async def _dispatch_raw(
     inner_app = Router(routes=[route])
 
     # Wrap with middleware
-    middleware = BodyLimitMiddleware(app=inner_app)  # type: ignore[arg-type]
+    middleware = BodyLimitMiddleware(app=inner_app)
     await middleware(scope, _receive, _send)
 
     # Extract status code and body from ASGI messages

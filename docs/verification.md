@@ -9,8 +9,9 @@
 1. Run `uv run python scripts/harness.py` — all blocks must pass (exit code 0).
 2. Verify lint: `uv run ruff check .` — no errors.
 3. Verify format: `uv run ruff format --check .` — formatted.
-4. Verify tests: `uv run pytest` — all green.
-5. Review `docs/CHECKPOINTS.md` — all applicable checkboxes marked.
+4. Verify types: `uv run ty check` — no diagnostics.
+5. Verify tests: `uv run pytest` — all green.
+6. Review `docs/CHECKPOINTS.md` — all applicable checkboxes marked.
 
 ---
 
@@ -20,6 +21,9 @@
 - No `print()` or debug statements left behind
 - No TODOs without context
 - Type hints on all signatures (enforced by ruff `ANN`)
+- Types verified statically by `ty` (`uv run ty check`); suppressions must be
+  `# ty: ignore[<rule>]` with a justification, never a bracketed
+  `# type: ignore[...]` (ty ignores codes without the `ty:` prefix)
 - Docstrings on all public modules/classes/functions/methods (enforced by ruff `D`)
 - No unused imports or dead code
 
@@ -58,6 +62,7 @@ The reviewer agent must verify:
 - [ ] Harness passes (`uv run python scripts/harness.py` exits 0)
 - [ ] Ruff check passes (`uv run ruff check .`)
 - [ ] Ruff format clean (`uv run ruff format --check .`)
+- [ ] ty reports no diagnostics (`uv run ty check`)
 - [ ] All tests pass (`uv run pytest`)
 - [ ] One-way layering respected (routes → services → providers)
 - [ ] Protocols in `contracts/` match implementations

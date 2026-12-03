@@ -27,7 +27,7 @@
 ## Hard rules
 
 - **One task at a time**; don't mix activities. Parallel tasks only within one activity.
-- **No `done` without green tests** — `uv run python scripts/harness.py` all green.
+- **No `done` without a green gate** — `uv run python scripts/harness.py` must pass all blocks: ruff, **ty**, compileall, pytest. Fast type-only gate: `uv run ty check`.
 - Document in `progress/current.md` **while** working, not after. Include plan + task breakdown.
 - If unsure, check `docs/` before inventing. If a tool misbehaves, log it in `progress/current.md` and stop — no workarounds.
 

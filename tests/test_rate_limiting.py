@@ -1,5 +1,6 @@
 """Tests for in-memory rate limiting on API endpoints."""
 
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -11,7 +12,7 @@ TEST_API_KEY = "test-secret-api-key-12345"
 
 
 @pytest.fixture(autouse=True)
-def _reset_rate_limiter() -> None:
+def _reset_rate_limiter() -> Iterator[None]:
     """Reset in-memory rate limiter state between tests."""
     try:
         from amail.middleware.rate_limit import reset_rate_limits

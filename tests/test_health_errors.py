@@ -1,6 +1,7 @@
 """Tests for health provider error mapping — no raw exception leakage."""
 
-from unittest.mock import patch
+from contextlib import AbstractContextManager
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -9,7 +10,16 @@ from amail.main import app
 client = TestClient(app)
 
 
-def _patch_settings_with_key() -> "patch":
+class _StatusError(Exception):
+    """Exception carrying an HTTP status code, mimicking Resend SDK errors."""
+
+    def __init__(self, message: str, status_code: int) -> None:
+        """Initialize the error with a message and HTTP status code."""
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _patch_settings_with_key() -> AbstractContextManager[MagicMock]:
     """Return a context-manager that provides a valid API key in settings."""
     return patch(
         "amail.routes.health.get_settings",
@@ -26,8 +36,7 @@ def _patch_settings_with_key() -> "patch":
 
 def test_provider_health_auth_error_returns_auth_error_category() -> None:
     """Auth-related exceptions map to error_category 'auth_error'."""
-    exc = Exception("Unauthorized: invalid api key")
-    exc.status_code = 401  # type: ignore[attr-defined]
+    exc = _StatusError("Unauthorized: invalid api key", 401)
 
     with (
         _patch_settings_with_key(),
@@ -63,8 +72,7 @@ def test_provider_health_connection_error_returns_connection_error_category() ->
 
 def test_provider_health_server_error_returns_api_error_category() -> None:
     """Server-side exceptions (status 5xx) map to error_category 'api_error'."""
-    exc = Exception("Internal Server Error")
-    exc.status_code = 500  # type: ignore[attr-defined]
+    exc = _StatusError("Internal Server Error", 500)
 
     with (
         _patch_settings_with_key(),

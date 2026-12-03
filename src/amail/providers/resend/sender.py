@@ -2,9 +2,10 @@
 
 import time
 import uuid
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 
 import resend
+from resend.emails._emails import Emails as ResendEmails
 from resend.http_client_requests import RequestsClient
 from tenacity import (
     retry,
@@ -24,6 +25,15 @@ from amail.providers.resend.errors import (
 )
 
 log = get_logger(__name__)
+
+
+class _ErrorInfo(TypedDict):
+    """Normalized classification of a Resend SDK failure."""
+
+    message: str
+    status_code: int | None
+    error_type: str
+    reset_at: NotRequired[int | None]
 
 
 class ResendSender:
@@ -66,7 +76,7 @@ class ResendSender:
         start_time = time.perf_counter()
 
         try:
-            params: dict[str, Any] = {
+            params: ResendEmails.SendParams = {
                 "from": from_email,
                 "to": to,
                 "subject": subject,
@@ -112,22 +122,31 @@ class ResendSender:
             )
 
             error_type = error_info["error_type"]
-            error_kwargs = {
-                "message": error_info["message"],
-                "status_code": error_info.get("status_code"),
-            }
 
             if error_type == "rate_limit":
                 raise ResendRateLimitError(
-                    **error_kwargs, reset_at=error_info.get("reset_at")
+                    message=error_info["message"],
+                    status_code=error_info["status_code"],
+                    reset_at=error_info.get("reset_at"),
                 ) from e
             if error_type == "server_error":
-                raise ResendServerError(**error_kwargs) from e
+                raise ResendServerError(
+                    message=error_info["message"],
+                    status_code=error_info["status_code"],
+                ) from e
             if error_type == "connection_error":
-                raise ResendConnectionError(**error_kwargs) from e
-            raise ResendAPIError(**error_kwargs, error_type=error_type) from e
+                raise ResendConnectionError(
+                    message=error_info["message"],
+                    status_code=error_info["status_code"],
+                ) from e
+            raise ResendAPIError(
+                message=error_info["message"],
+                status_code=error_info["status_code"],
+                error_type=error_type,
+            ) from e
 
-    def _parse_error(self, e: Exception) -> dict[str, Any]:
+    def _parse_error(self, e: Exception) -> _ErrorInfo:
+        """Classify an SDK exception into a normalized error description."""
         error_msg = str(e)
         error_type = type(e).__name__
         status_code = getattr(e, "status_code", None)

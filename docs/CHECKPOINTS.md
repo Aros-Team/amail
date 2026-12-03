@@ -27,6 +27,7 @@
 - [ ] `tests/` has tests covering the modules in `app/`.
 - [ ] Tests mock provider boundaries — no real network calls.
 - [ ] `uv run pytest` shows > 0 tests and all green.
+- [ ] `uv run ty check` reports 0 diagnostics.
 
 ## C5 — Session Closed Properly
 

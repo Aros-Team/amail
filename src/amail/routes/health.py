@@ -92,7 +92,7 @@ def _classify_error(e: Exception) -> tuple[str, str, int | None]:
     summary="Provider connection health",
     description="Verifies API key and connection to the email provider.",
 )
-def provider_health_check() -> EmailHealthResponse:
+def provider_health_check() -> EmailHealthResponse | JSONResponse:
     """Check provider connectivity by listing domains."""
     settings = get_settings()
     if not settings.resend_api_key:

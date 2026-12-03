@@ -33,6 +33,24 @@ class MockSender:
         )
         return {"id": email_id, "request_id": str(uuid.uuid4())}
 
+    def send_with_retry(
+        self,
+        to: list[str],
+        subject: str,
+        html: str | None = None,
+        text: str | None = None,
+        options: dict[str, Any] | None = None,
+        max_attempts: int = 3,
+    ) -> dict[str, Any]:
+        """Send an email without retrying; the mock never fails transiently."""
+        return self.send(
+            to,
+            subject,
+            html=html,
+            text=text,
+            options=options,
+        )
+
 
 class MockReceiver:
     """Mock email receiver that answers without external services."""

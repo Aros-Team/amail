@@ -28,10 +28,16 @@ tasks:
       - uv run pytest
 
   format:
-    desc: Verifica lint y formato con ruff (sin modificar)
+    desc: Verifica lint, formato y tipos con ruff y ty (sin modificar)
     cmds:
       - uv run ruff check .
       - uv run ruff format --check .
+      - uv run ty check
+
+  typecheck:
+    desc: Verifica tipos con ty
+    cmds:
+      - uv run ty check
 
   format:fix:
     desc: Formatea el codigo con ruff

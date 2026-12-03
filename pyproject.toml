@@ -32,6 +32,7 @@ dev = [
     "pytest==8.3.3",
     "pytest-asyncio==0.24.0",
     "ruff==0.6.9",
+    "ty==1.1.0",
 ]
 
 [tool.ruff]
@@ -64,3 +65,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D100"]  # test modules don't need module docstrings
+
+[tool.ty.environment]
+python-version = "3.11"
+
+[tool.ty.src]
+exclude = ["build", "dist", ".ruff_cache", ".pytest_cache"]

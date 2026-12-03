@@ -2,6 +2,7 @@
 
 import hmac
 import os
+from collections.abc import Callable
 
 from fastapi import HTTPException, Request
 
@@ -31,7 +32,7 @@ def rate_limit_dependency(
     per_sec_default: int,
     per_min_env: str,
     per_min_default: int,
-) -> callable:
+) -> Callable[[Request], None]:
     """
     Create a dependency that enforces rate limits.
 

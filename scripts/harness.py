@@ -9,8 +9,9 @@ Checks, in order:
   2. Base harness files exist (AGENTS.md, activities.json, progress/, docs/)
   3. activities.json is valid (statuses, types, one in_progress at most)
   4. Code quality (ruff check + ruff format --check)
-  5. Compilation (python -m compileall)
-  6. Tests (pytest)
+  5. Type checking (ty check)
+  6. Compilation (python -m compileall)
+  7. Tests (pytest)
 
 Exit code 0 only when every block passes.
 """
@@ -173,7 +174,15 @@ if result.returncode == 0:
 else:
     fail("Ruff format drift (run 'uv run ruff format .')")
 
-print("\n── 5. Compilation ─────────────────────────────────────")
+print("\n── 5. Type Checking (ty) ─────────────────────────────")
+
+result = run(["uv", "run", "ty", "check", "--output-format", "concise"])
+if result.returncode == 0:
+    ok("ty check passed")
+else:
+    fail("ty diagnostics found")
+
+print("\n── 6. Compilation ─────────────────────────────────────")
 
 result = run(["uv", "run", "python", "-m", "compileall", "-q", "src/amail"])
 if result.returncode == 0:
@@ -181,7 +190,7 @@ if result.returncode == 0:
 else:
     fail("Compilation failed")
 
-print("\n── 6. Running Tests ───────────────────────────────────")
+print("\n── 7. Running Tests ───────────────────────────────────")
 
 result = run(["uv", "run", "pytest"])
 if result.returncode == 0:
@@ -189,7 +198,7 @@ if result.returncode == 0:
 else:
     fail("Some tests are broken")
 
-print("\n── 7. Summary ─────────────────────────────────────────")
+print("\n── 8. Summary ─────────────────────────────────────────")
 
 if exit_code == 0:
     ok("Environment ready. You can start working.")

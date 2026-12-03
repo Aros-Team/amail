@@ -13,6 +13,13 @@
 - **Type hints are mandatory** on every function/method signature, including
   parameters and return types (`from __future__ import annotations` where
   needed). Enforced by ruff rule group `ANN` — a missing annotation fails lint.
+- **Types are verified statically** with `ty` (Astral). Run `uv run ty check` —
+  it must pass with no diagnostics. Python annotations are now checked
+  semantically, not just for presence.
+- Prefer real narrowing and precise types (`isinstance`, `TypeGuard`, explicit
+  unions) over suppressions. When a suppression is unavoidable, use
+  `# ty: ignore[<rule>]` with a short reason. `# type: ignore[code]` does not
+  suppress ty and must not be used for it.
 - **Docstrings are mandatory** for every public module, class, function, and
   method (excluding magic methods and `__init__`). One-line docstring in
   imperative mood, capitalized, ending with a period. Enforced by ruff rule

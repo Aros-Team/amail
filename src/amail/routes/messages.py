@@ -110,23 +110,22 @@ async def receive_email(request: Request) -> dict[str, Any]:
     svix_timestamp = request.headers.get("svix-timestamp")
     svix_signature = request.headers.get("svix-signature")
 
-    if not all([svix_id, svix_timestamp, svix_signature]):
+    if svix_id is None or svix_timestamp is None or svix_signature is None:
         raise HTTPException(status_code=400, detail="Missing Svix webhook headers")
 
     raw_body = await request.body()
 
     try:
-        resend.Webhooks.verify(
-            {
-                "payload": raw_body.decode("utf-8"),
-                "headers": {
-                    "id": svix_id,
-                    "timestamp": svix_timestamp,
-                    "signature": svix_signature,
-                },
-                "webhook_secret": settings.resend_webhook_secret,
-            }
-        )
+        verify_options: resend.VerifyWebhookOptions = {
+            "payload": raw_body.decode("utf-8"),
+            "headers": {
+                "id": svix_id,
+                "timestamp": svix_timestamp,
+                "signature": svix_signature,
+            },
+            "webhook_secret": settings.resend_webhook_secret,
+        }
+        resend.Webhooks.verify(verify_options)
     except Exception as e:
         raise HTTPException(
             status_code=400, detail="Webhook signature verification failed"

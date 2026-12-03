@@ -3,9 +3,9 @@
 import os
 
 from fastapi import FastAPI
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from amail.logging_config import configure_logging
 from amail.providers.mock import MockProvider  # noqa: F401 - register provider
@@ -21,8 +21,8 @@ class BodyLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self,
         request: Request,
-        call_next: object,
-    ) -> JSONResponse:
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
         """Check body size via Content-Length header or actual body read."""
         content_length = request.headers.get("content-length")
 
@@ -37,7 +37,7 @@ class BodyLimitMiddleware(BaseHTTPMiddleware):
                     status_code=413,
                     content={"detail": "Request body too large"},
                 )
-            return await call_next(request)  # type: ignore[misc]
+            return await call_next(request)
 
         # Case 2: No Content-Length — read body and check actual size
         body = await request.body()
@@ -48,7 +48,7 @@ class BodyLimitMiddleware(BaseHTTPMiddleware):
             )
         # Cache the consumed body so downstream handlers can re-read it
         request._body = body
-        return await call_next(request)  # type: ignore[misc]
+        return await call_next(request)
 
 
 def create_app() -> FastAPI:

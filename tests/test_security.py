@@ -11,6 +11,15 @@ from amail.main import app
 TEST_API_KEY = "test-secret-api-key-12345"
 
 
+class _StatusError(Exception):
+    """Exception carrying an HTTP status code, mimicking Resend SDK errors."""
+
+    def __init__(self, message: str, status_code: int) -> None:
+        """Initialize the error with a message and HTTP status code."""
+        super().__init__(message)
+        self.status_code = status_code
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -216,8 +225,7 @@ def test_provider_health_missing_key_returns_503() -> None:
 
 def test_provider_health_invalid_key_returns_503() -> None:
     """GET /health/provider with invalid key must return 503."""
-    auth_error = Exception("401 Unauthorized: invalid API key")
-    auth_error.status_code = 401  # type: ignore[attr-defined]
+    auth_error = _StatusError("401 Unauthorized: invalid API key", 401)
 
     with (
         patch("amail.routes.health.get_settings") as mock_settings,
