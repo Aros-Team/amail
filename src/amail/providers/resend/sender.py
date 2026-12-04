@@ -36,6 +36,9 @@ class _ErrorInfo(TypedDict):
     reset_at: NotRequired[int | None]
 
 
+QUOTA_ERROR_TOKENS = ("quota", "credit", "limit")
+
+
 class ResendSender:
     """Send emails through Resend, mapping SDK failures to typed errors."""
 
@@ -201,6 +204,16 @@ class ResendSender:
                 "status_code": status_code,
                 "error_type": "rate_limit",
                 "reset_at": reset_at,
+            }
+
+        if status_code == 402 or (
+            status_code == 403
+            and any(token in error_msg.lower() for token in QUOTA_ERROR_TOKENS)
+        ):
+            return {
+                "message": error_msg,
+                "status_code": status_code,
+                "error_type": "quota_exceeded",
             }
 
         if status_code in self.NON_RETRYABLE_ERRORS:

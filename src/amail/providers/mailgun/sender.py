@@ -26,6 +26,7 @@ from amail.providers.mailgun.settings import MailgunSettings, get_mailgun_settin
 log = get_logger(__name__)
 
 AUTH_STATUS_CODES = (401, 403)
+QUOTA_ERROR_TOKENS = ("quota", "credit", "limit")
 
 
 class MailgunSender:
@@ -135,9 +136,15 @@ class MailgunSender:
         status_code = response.status_code
         message = response.text or f"Mailgun returned HTTP {status_code}"
 
-        if status_code in AUTH_STATUS_CODES:
-            error_type = "authentication_error"
+        if status_code == 402 or (
+            status_code == 403
+            and any(token in message.lower() for token in QUOTA_ERROR_TOKENS)
+        ):
+            error_type = "quota_exceeded"
             error: MailgunAPIError = MailgunAPIError(message, status_code, error_type)
+        elif status_code in AUTH_STATUS_CODES:
+            error_type = "authentication_error"
+            error = MailgunAPIError(message, status_code, error_type)
         elif status_code == 429:
             error_type = "rate_limit"
             error = MailgunRateLimitError(

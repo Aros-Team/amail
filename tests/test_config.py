@@ -21,6 +21,51 @@ def test_settings_defaults() -> None:
     assert not hasattr(s, "forward_to_email")
 
 
+def test_settings_fallback_providers_default_to_empty() -> None:
+    """No fallback configuration yields an empty ordered list."""
+    s = Settings(_env_file=None)
+
+    assert s.email_fallback_providers == ""
+    assert s.fallback_providers == []
+
+
+@pytest.mark.parametrize(
+    ("raw", "primary", "expected"),
+    [
+        ("", "resend", []),
+        ("   ", "resend", []),
+        ("mailgun", "resend", ["mailgun"]),
+        (" mailgun , postmark ", "resend", ["mailgun", "postmark"]),
+        ("mailgun,,mailgun,postmark", "resend", ["mailgun", "postmark"]),
+        ("resend,mailgun", "resend", ["mailgun"]),
+        ("resend, mailgun , resend, postmark", "resend", ["mailgun", "postmark"]),
+    ],
+)
+def test_settings_fallback_providers_parse_trim_dedupe_and_exclude_primary(
+    raw: str, primary: str, expected: list[str]
+) -> None:
+    """Fallbacks split on commas, trim, drop empties and duplicates."""
+    s = Settings(
+        _env_file=None,
+        email_provider=primary,
+        email_fallback_providers=raw,
+    )
+
+    assert s.fallback_providers == expected
+
+
+def test_settings_fallback_providers_map_the_environment_variable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """EMAIL_FALLBACK_PROVIDERS fills the documented setting."""
+    monkeypatch.setenv("EMAIL_FALLBACK_PROVIDERS", " mailgun , resend ")
+
+    s = Settings(_env_file=None, email_provider="resend")
+
+    assert s.email_fallback_providers == " mailgun , resend "
+    assert s.fallback_providers == ["mailgun"]
+
+
 def test_resend_settings_defaults_are_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     """ResendSettings has no credentials until the environment provides them."""
     monkeypatch.delenv("RESEND_API_KEY", raising=False)

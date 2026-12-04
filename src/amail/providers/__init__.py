@@ -40,8 +40,30 @@ def reset_provider(name: str | None = None) -> None:
 
 
 def get_sender() -> EmailSender:
-    """Return the active provider's sender."""
-    return get_provider().sender
+    """
+    Return the sender the service should use for outbound mail.
+
+    When ``EMAIL_FALLBACK_PROVIDERS`` is empty this is the active provider's
+    sender. Otherwise it is a :class:`~amail.providers.failover.FailoverSender`
+    wrapping the active provider first and the configured fallbacks in order.
+    An unknown fallback name raises ``ValueError`` from :func:`get_provider`; it
+    is a configuration error, not something to hide behind the primary.
+
+    Returns:
+        The active sender, or the failover composite when fallbacks exist.
+
+    """
+    from amail.config import get_settings
+    from amail.providers.failover import FailoverSender
+
+    active = get_provider()
+    fallback_names = get_settings().fallback_providers
+    if not fallback_names:
+        return active.sender
+
+    providers: list[tuple[str, EmailSender]] = [(active.name, active.sender)]
+    providers.extend((name, get_provider(name).sender) for name in fallback_names)
+    return FailoverSender(providers)
 
 
 def get_receiver() -> EmailReceiver | None:

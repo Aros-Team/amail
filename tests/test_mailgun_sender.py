@@ -309,6 +309,53 @@ def test_send_maps_http_status_to_typed_error(
     assert exc_info.value.error_type == expected_type
 
 
+def test_send_maps_payment_required_to_quota_exceeded() -> None:
+    """402 means the plan quota is exhausted, not a generic client error."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(402, json={"message": "Payment required"})
+
+    sender = _make_sender(handler)
+
+    with (
+        patch(
+            "amail.providers.mailgun.sender.load_routing_config",
+            return_value=_routing(),
+        ),
+        pytest.raises(MailgunAPIError) as exc_info,
+    ):
+        sender.send(["to@example.com"], "Hello", text="Body")
+
+    assert exc_info.value.status_code == 402
+    assert exc_info.value.error_type == "quota_exceeded"
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["quota exceeded", "No credits remaining", "Plan limit reached"],
+)
+def test_send_maps_quota_language_on_403_to_quota_exceeded(message: str) -> None:
+    """A quota-like 403 is a quota error; other 403s stay authentication."""
+    error_text = {"message": message}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json=error_text)
+
+    sender = _make_sender(handler)
+
+    with (
+        patch(
+            "amail.providers.mailgun.sender.load_routing_config",
+            return_value=_routing(),
+        ),
+        pytest.raises(MailgunAPIError) as exc_info,
+    ):
+        sender.send(["to@example.com"], "Hello", text="Body")
+
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.error_type == "quota_exceeded"
+
+
 def test_send_maps_transport_failure_to_connection_error() -> None:
     """A transport-level httpx failure becomes a MailgunConnectionError."""
 
