@@ -3,6 +3,7 @@
 from typing import Any
 
 from amail.config import get_settings
+from amail.contracts.sender import EmailSender
 from amail.logging_config import get_logger
 from amail.models.schemas import (
     BatchEmailRequest,
@@ -10,7 +11,7 @@ from amail.models.schemas import (
     EmailRequest,
     EmailResponse,
 )
-from amail.providers import get_provider
+from amail.providers import get_provider, get_sender
 from amail.providers.base import EmailProvider
 from amail.services.batch_reporter import send_failure_report
 
@@ -20,9 +21,27 @@ log = get_logger(__name__)
 class EmailService:
     """Send emails and process incoming webhooks through the active provider."""
 
-    def __init__(self, provider: EmailProvider | None = None) -> None:
+    def __init__(
+        self,
+        provider: EmailProvider | None = None,
+        sender: EmailSender | None = None,
+    ) -> None:
+        """
+        Wire the service to a provider and an outbound sender.
+
+        The provider is resolved once and reused for the sender and the
+        receiver, so tests and callers can inject it without the registry
+        resolving a different active provider.
+
+        Args:
+            provider: Provider to use. Defaults to the active provider.
+            sender: Sender override. Defaults to the failover-aware sender for
+                the resolved provider, which is the provider's own sender when
+                no fallbacks are configured.
+
+        """
         self._provider = provider or get_provider()
-        self.sender = self._provider.sender
+        self.sender = sender or get_sender(self._provider)
         self.receiver = self._provider.receiver
 
     def send(self, req: EmailRequest) -> EmailResponse:
@@ -52,6 +71,7 @@ class EmailService:
                 email_id=result.get("id", ""),
                 request_id=result.get("request_id", ""),
                 to=",".join(to_list),
+                provider=result.get("provider"),
             )
         except Exception as e:
             log.error("email_send_error", error=str(e), to=to_list)

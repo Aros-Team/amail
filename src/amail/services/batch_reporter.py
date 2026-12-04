@@ -19,6 +19,7 @@ def build_failure_report(results: list[EmailResponse]) -> str:
     rows = "".join(
         f"<tr><td>{escape(str(r.to or 'N/A'))}</td>"
         f"<td>{escape(r.message)}</td>"
+        f"<td>{escape(str(r.provider or 'N/A'))}</td>"
         f"<td>{escape(datetime.now(UTC).isoformat())}</td></tr>"
         for r in failed
     )
@@ -33,7 +34,7 @@ def build_failure_report(results: list[EmailResponse]) -> str:
         '<table border="1" cellpadding="8" cellspacing="0" '
         'style="border-collapse:collapse;width:100%">\n'
         '<tr style="background:#f44336;color:#fff">'
-        "<th>To</th><th>Error</th><th>Timestamp</th></tr>\n"
+        "<th>To</th><th>Error</th><th>Provider</th><th>Timestamp</th></tr>\n"
         f"{rows}\n"
         "</table>\n"
         "</body></html>"

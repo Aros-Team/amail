@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, EmailStr, model_validator
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from amail.config import get_settings
 
@@ -27,6 +27,13 @@ class EmailResponse(BaseModel):
     email_id: str | None = None
     request_id: str | None = None
     to: str | None = None
+    provider: str | None = Field(
+        default=None,
+        description=(
+            "Provider that handled the send. Null when the sender does not "
+            "report one, such as a plain provider without failover."
+        ),
+    )
 
 
 class BatchEmailRequest(BaseModel):
