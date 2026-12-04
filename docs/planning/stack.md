@@ -20,6 +20,7 @@
 | ASGI stack | Starlette 1.1, uvicorn 0.30 | Middleware and server | — |
 | Validation | Pydantic 2.9 + pydantic-settings | Env settings and schemas | — |
 | Email provider | Resend SDK 2.23 | Default delivery and inbound webhook | ADR-003 |
+| Second provider | Mailgun HTTP API via httpx 0.27 | Permanent free tier with inbound routes and signed webhooks, no vendor SDK | ADR-006 |
 | Retries | tenacity 8.3 | Exponential backoff with a shared request id | — |
 | Logging | structlog 24.4 | Structured events | — |
 | Routing contract | PyYAML 6 | Declarative inbound rules | ADR-002 |
@@ -80,7 +81,4 @@ Dockerfile reads `AMAIL_WORKERS` for self-hosted deployments.
 
 ## 8. Pending decisions
 
-- Second provider with send plus inbound webhook. Candidate: Mailgun Free
-  (100/day, one custom domain, one inbound route, HMAC-signed webhook). It is a
-  backlog story, not a decision yet.
 - Automatic failover between providers versus operator-driven switch.

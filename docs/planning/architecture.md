@@ -7,8 +7,9 @@
 
 Amail is an HTTP email service. Applications send email to it; inbound email
 arrives from the provider as a signed webhook; accepted messages are forwarded
-through the same sending path. It depends on Resend for delivery and inbound
-events, and on a declarative YAML routing contract for addresses and targets.
+through the same sending path. It depends on an external email provider for
+delivery and inbound events — Resend by default, Mailgun as an optional second
+provider — and on a declarative YAML routing contract for addresses and targets.
 
 Diagram: `docs/planning/c4/context.puml`.
 
@@ -16,6 +17,8 @@ Diagram: `docs/planning/c4/context.puml`.
 | --- | --- | --- |
 | Resend API | Outbound delivery, inbound content fetch | Send returns `EmailResponse(success=False)`; health reports unhealthy |
 | Resend webhook | Inbound `email.received` events | Rejected with 400 when the signature does not verify |
+| Mailgun API | Optional outbound delivery (ADR-006) | Provider raises typed `MailgunError`; the service returns `EmailResponse(success=False)` |
+| Mailgun webhook | Optional inbound route events | Rejected with 400 when the HMAC or timestamp does not verify |
 | Platform secret manager | API keys, webhook secret, routing YAML | Startup fails in production when the API key is missing |
 
 ## 2. Containers
@@ -27,6 +30,7 @@ Diagram: `docs/planning/c4/container.puml`.
 | Amail API | Python 3.11+, FastAPI, uvicorn | HTTP surface, validation, provider orchestration |
 | Amail container image | Docker, Cloud Run or any container host | Runtime unit; one process, configurable workers |
 | Resend | External SaaS | SMTP delivery, inbound reception, message storage for fetch |
+| Mailgun | External SaaS (optional) | Outbound delivery, inbound routes, signed form webhooks |
 | Routing file / secret | YAML (`AMAIL_ROUTES`, `AMAIL_ROUTES_FILE`, `config/amail.yml`) | Domain, accepted recipients, forward targets, fallback |
 
 Rules:
@@ -46,7 +50,7 @@ Dependencies flow one way: **routes → services → providers → contracts**.
 | --- | --- | --- |
 | `routes/` | `health`, `messages` | services, providers (registry), models, config, middleware |
 | `services/` | `EmailService`, batch reporter | providers, models, config |
-| `providers/` | `resend`, `mock`, registry, base class, provider settings | contracts, config, exceptions, pydantic-settings |
+| `providers/` | `resend`, `mailgun`, `mock`, registry, base class, provider settings | contracts, config, exceptions, pydantic-settings |
 | `contracts/` | `EmailSender`, `EmailReceiver` Protocols | typing only |
 | `models/` | Pydantic schemas, error bodies | pydantic |
 | `config/` | `Settings`, routing contract loader | pydantic-settings, yaml |
@@ -64,7 +68,8 @@ Rules:
   the transport headers, verifies its own signing scheme and parses its own
   payload before processing.
 - Provider settings live in the provider package (for example `ResendSettings`
-  reading `RESEND_*`); core `Settings` keeps only generic fields.
+  reading `RESEND_*`, `MailgunSettings` reading `MAILGUN_*`); core `Settings`
+  keeps only generic fields.
 - Health and webhook reporting delegate to the active provider through
   `check_health()` and `webhook_status()`; the routes do not read provider keys.
 - Providers never import routes or services. The receiver receives its sender by
@@ -91,7 +96,8 @@ Rules:
 - **Errors**: hierarchy rooted at `EmailError`; providers map SDK failures to
   retryable and non-retryable types; routes translate to HTTP.
 - **Authentication**: `X-API-Key` on send endpoints, constant-time comparison;
-  the webhook uses Svix signature verification and no API key.
+  the webhook uses the provider transport signature and no API key (Resend:
+  Svix; Mailgun: HMAC-SHA256 over `timestamp + token`).
 - **Rate limits**: per-group sliding window in memory; overrides via
   `AMAIL_RATE_LIMIT_*`.
 - **Health**: `/health`, `/health/provider`, `/health/webhook`; public and

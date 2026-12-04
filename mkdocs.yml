@@ -16,6 +16,7 @@ nav:
       - 003 Provider architecture: planning/adr/003-provider-architecture.md
       - 004 Two-stage harness: planning/adr/004-adopt-two-stage-harness.md
       - 005 Provider-owned inbound: planning/adr/005-provider-owned-inbound-contract.md
+      - 006 Mailgun second provider: planning/adr/006-adopt-mailgun-second-provider.md
   - Harness:
       - Architecture: harness/architecture.md
       - Development: harness/development.md
@@ -27,6 +28,7 @@ nav:
       - Git tracking: harness/git-tracking.md
   - Providers:
       - Resend: providers/resend.md
+      - Mailgun: providers/mailgun.md
       - Mock: providers/mock.md
   - Deploy:
       - Docker: deploy/docker.md

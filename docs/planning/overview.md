@@ -8,7 +8,8 @@
 Amail is a lightweight, self-hosted email microservice. It exposes a REST API to
 send single and batch emails, receives inbound email through a provider webhook,
 and forwards accepted inbound messages to configured destinations. Resend is the
-default provider; the Mock provider runs without credentials.
+default provider; Mailgun is an optional second provider (ADR-006); the Mock
+provider runs without credentials.
 
 It exists so that a small team or product can own its email surface without
 running a mail server, a database or a mailbox store. Everything is stateless:
@@ -21,7 +22,7 @@ configuration comes from the environment and a declarative YAML contract.
 | Application developer | Send transactional email with one HTTP call and typed errors |
 | Service operator | Deploy a container, set secrets, configure inbound routing |
 | Inbound sender | Email an address on the configured domain and reach the right destination |
-| Provider (Resend) | Deliver outbound mail and push inbound events to the webhook endpoint |
+| Provider (Resend, Mailgun) | Deliver outbound mail and push inbound events to the webhook endpoint |
 
 ## 3. Goals
 
@@ -66,8 +67,6 @@ The foundation is successful when:
 
 ## 7. Open questions
 
-- Which provider is the second one (send plus inbound webhook)? Tracked as a
-  backlog story; no decision yet.
 - Should failover between providers be automatic or an operator action?
 - Should inbound attachment handling become part of the contract? Today only the
   message body is forwarded.
