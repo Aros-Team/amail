@@ -101,6 +101,9 @@ Rules:
 - Each executor claims before editing (`--claim`). The plugin blocks edits until
   all N claims exist.
 - Activity verification is serial, after the executor returns.
+- The `touches` check compares the working tree against its `HEAD` baseline, so
+  every activity must be committed once it is green, before the next batch
+  starts.
 
 ---
 

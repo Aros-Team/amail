@@ -54,16 +54,21 @@
   contract; content is fetched from the provider with bounded retry and
   forwarded through the provider's injected sender. Outcome: `forwarded`,
   `ignored` or `error`.
+- **Provider settings:** the provider package owns its own settings. Resend
+  reads `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET` through `ResendSettings`;
+  core `Settings` keeps only generic fields and the `EMAIL_PROVIDER` selector.
 - **Auth:** transport signature, not API key.
 
 ## 5. Health API
 
 - `GET /health` — liveness, no credentials.
-- `GET /health/provider` — verifies the provider key through `Domains.list`;
-  `503` with a generic category (`auth_error`, `connection_error`, `api_error`,
-  `unknown`) and never leaks raw SDK text.
-- `GET /health/webhook` — reports whether the webhook secret and routing contract
-  are present.
+- `GET /health/provider` — delegates to the active provider's `check_health()`.
+  Resend verifies its key through `Domains.list`; failures return `503` with a
+  generic category (`auth_error`, `connection_error`, `api_error`, `unknown`)
+  and never leak raw SDK text.
+- `GET /health/webhook` — delegates to the active provider's `webhook_status()`
+  and reports whether the provider's webhook secret and the routing contract are
+  present (`configured`, `missing_secret` or `missing_routes`).
 
 ## 6. Provider contract
 
@@ -86,6 +91,11 @@ EmailReceiver.receive(payload: dict) -> dict
   outcome is returned as a status dictionary.
 - `receive` processes an already parsed payload. Providers split transport
   concerns (`handle`) from message processing (`receive`).
+- A provider owns its settings module and reads only its own environment
+  prefix; the core settings never hold provider credentials.
+- A provider reports its own health: `check_health()` for connectivity and
+  `webhook_status()` for inbound readiness. Routes delegate and remap the
+  result to HTTP.
 - A provider constructs its sender once and injects it into its receiver; the
   receiver must not build a second sender.
 - A provider self-registers in `providers/<name>/__init__.py` and is selected by

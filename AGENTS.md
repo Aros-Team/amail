@@ -138,7 +138,10 @@ Never run `--start-dev` on your own initiative. Ask first.
 3. Each executor runs its tasks in order: document, test, implement.
 4. When an executor returns, verify: `uv run python scripts/harness.py --activity ACT-xx`.
    Verification is serial, never while another executor is still editing.
-5. Mark the activity and its tasks `done`, then `--schedule` again.
+5. When `--activity` is green, commit that activity before the next
+   `--schedule`. The `touches` check diffs against `HEAD`, so the commit is
+   what closes the activity's boundary.
+6. Mark the activity and its tasks `done`, then `--schedule` again.
 
 ### 3. Close the story
 

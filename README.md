@@ -108,10 +108,14 @@ Amail runs anywhere you can run a container.
 |---|---|---|---|
 | `POST` | `/api/v1/send` | Yes | Send a single email |
 | `POST` | `/api/v1/send/batch` | Yes | Send multiple emails (batch) |
-| `POST` | `/api/v1/receive` | No | Inbound email webhook (Resend) |
+| `POST` | `/api/v1/receive/{provider}` | No | Inbound email webhook for a provider (primary) |
+| `POST` | `/api/v1/receive` | No | Alias for the active provider's inbound webhook |
 | `GET` | `/health` | No | Liveness probe |
 | `GET` | `/health/provider` | No | Provider connectivity check |
 | `GET` | `/health/webhook` | No | Webhook configuration check |
+
+Inbound URLs should name the provider (`/api/v1/receive/resend`);
+`/api/v1/receive` remains as an alias for the active `EMAIL_PROVIDER`.
 
 Full request/response schemas are available at `/openapi.json` in development
 mode (`ENVIRONMENT != production`).
@@ -145,8 +149,9 @@ curl -X POST http://localhost:8000/api/v1/send \
   by default.
 - **API key rotation**: rotate `AMAIL_API_KEY` periodically. The key is
   checked on every request to send endpoints.
-- **Webhook verification**: inbound email webhooks are verified using Svix
-  signature validation. Always set `RESEND_WEBHOOK_SECRET`.
+- **Webhook verification**: each provider verifies its own inbound transport
+  signature (Resend uses Svix signature validation). Always set
+  `RESEND_WEBHOOK_SECRET` when Resend handles inbound mail.
 
 ## License
 

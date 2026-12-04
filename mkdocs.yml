@@ -15,6 +15,7 @@ nav:
       - 002 Routing convention: planning/adr/002-routing-convention-amail-yml.md
       - 003 Provider architecture: planning/adr/003-provider-architecture.md
       - 004 Two-stage harness: planning/adr/004-adopt-two-stage-harness.md
+      - 005 Provider-owned inbound: planning/adr/005-provider-owned-inbound-contract.md
   - Harness:
       - Architecture: harness/architecture.md
       - Development: harness/development.md

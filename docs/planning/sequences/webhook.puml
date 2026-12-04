@@ -1,18 +1,20 @@
 @startuml
 title Inbound webhook and forwarding
 
-participant "Resend" as X
-participant "POST /receive" as R
-participant "ResendReceiver" as RC
+participant "Provider" as X
+participant "POST /api/v1/receive/{provider}" as R
+participant "Receiver" as RC
 participant "Routing contract" as RCfg
 participant "EmailSender" as S
 
-X -> R : event + svix-id, svix-timestamp, svix-signature
-R -> R : verify signature over the raw body
+X -> R : email.received + transport headers
+R -> RC : handle(raw_body, headers)
+RC -> RC : verify signature, decode payload
 alt invalid signature or payload
+  RC --> R : WebhookVerificationError
   R --> X : 400
 else valid
-  R -> RC : receive(payload)
+  RC -> RC : receive(payload)
   RC -> RCfg : resolve(recipients)
   alt no forwarding targets
     RC --> R : status=ignored

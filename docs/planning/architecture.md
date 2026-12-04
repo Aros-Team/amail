@@ -44,9 +44,9 @@ Dependencies flow one way: **routes → services → providers → contracts**.
 
 | Layer | Contains | May import from |
 | --- | --- | --- |
-| `routes/` | `health`, `messages` | services, models, config, middleware |
+| `routes/` | `health`, `messages` | services, providers (registry), models, config, middleware |
 | `services/` | `EmailService`, batch reporter | providers, models, config |
-| `providers/` | `resend`, `mock`, registry, base class | contracts, config, exceptions |
+| `providers/` | `resend`, `mock`, registry, base class, provider settings | contracts, config, exceptions, pydantic-settings |
 | `contracts/` | `EmailSender`, `EmailReceiver` Protocols | typing only |
 | `models/` | Pydantic schemas, error bodies | pydantic |
 | `config/` | `Settings`, routing contract loader | pydantic-settings, yaml |
@@ -56,8 +56,17 @@ Dependencies flow one way: **routes → services → providers → contracts**.
 Rules:
 
 - No cycles between layers.
-- Routes never call the provider SDK directly, except the pure cryptographic
-  webhook signature check in `routes/messages.py`.
+- Routes never import or call a provider SDK. Inbound transport work (signature
+  verification, timestamp checks, payload decoding) belongs to the provider
+  receiver, which the route reaches only through `receiver.handle(raw_body,
+  headers)`.
+- The provider owns inbound transport: it receives the untouched raw body and
+  the transport headers, verifies its own signing scheme and parses its own
+  payload before processing.
+- Provider settings live in the provider package (for example `ResendSettings`
+  reading `RESEND_*`); core `Settings` keeps only generic fields.
+- Health and webhook reporting delegate to the active provider through
+  `check_health()` and `webhook_status()`; the routes do not read provider keys.
 - Providers never import routes or services. The receiver receives its sender by
   injection, not by constructing one.
 - A new layer or a new top-level package needs an ADR.
@@ -72,8 +81,9 @@ Rules:
 
 ## 5. Cross-cutting concerns
 
-- **Configuration**: `Settings` for env vars; routing contract for domain and
-  rules. No scattered `os.getenv`.
+- **Configuration**: core `Settings` for generic env vars; each provider package
+  owns its own settings; the routing contract holds domain and rules. No
+  scattered `os.getenv`.
 - **Secrets**: API keys and webhook secrets come from env or the platform secret
   manager; never from the image.
 - **Logging**: structlog event name first, `request_id` on send paths,
@@ -85,7 +95,9 @@ Rules:
 - **Rate limits**: per-group sliding window in memory; overrides via
   `AMAIL_RATE_LIMIT_*`.
 - **Health**: `/health`, `/health/provider`, `/health/webhook`; public and
-  credential-tolerant.
+  credential-tolerant. The provider checks delegate to the active provider:
+  `check_health()` probes connectivity and `webhook_status()` reports the
+  webhook secret and routing readiness.
 
 ## 6. Decisions
 

@@ -86,7 +86,13 @@ Each executor, inside its `touches`:
 2. TEST       tests for this activity; confirm RED
 3. IMPLEMENT  minimal code; confirm GREEN
 4. VERIFY     uv run python scripts/harness.py --activity ACT-xx
+5. COMMIT     once --activity is green, commit the activity
 ```
+
+Commit each green activity before scheduling the next batch: the `touches` check
+diffs changed files against `HEAD`, so an uncommitted activity leaks into the
+next batch's boundary. One commit per activity keeps the history reviewable and
+the gate honest.
 
 ### 2.5 Close the story
 
