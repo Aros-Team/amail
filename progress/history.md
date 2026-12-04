@@ -164,3 +164,13 @@
 - Commits: 3fcd064, 70c6568, 9cd6d62, 69d71e1.
 - Full suite: 180 passed. Story gate green. Approved by Jorge.
 - Limits: attachments not forwarded, 15-minute replay window, free plan.
+
+## US-002 — Outbound provider failover
+
+- approved by: Jorge at 2026-12-04T23:23:22.311748+00:00
+
+### US-002 — outbound provider failover (done)
+- 4 activities: sender, service wiring, docs, Resend error classification.
+- Commits: 6e2897d, d33831b, fdddbde, ed38b35.
+- Full suite: 243 passed. Story gate green. Approved by Jorge.
+- Triggers: quota, auth, rate limit, connection, 5xx; validation does not fail over.

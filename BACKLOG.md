@@ -39,7 +39,7 @@
 
 ## US-002 — Outbound provider failover
 
-- status: pending
+- status: done
 - value: a provider outage stops degrading outbound delivery silently. Failover
   covers sending only; inbound stays with one provider per domain because MX
   records cannot be split reliably.
