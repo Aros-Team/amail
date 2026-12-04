@@ -382,6 +382,7 @@ def test_send_with_retry_does_not_retry_non_retryable_failure() -> None:
 def test_mailgun_provider_is_registered() -> None:
     """Importing the package registers the provider under ``mailgun``."""
     from amail.providers import _provider_instance, get_provider
+    from amail.providers.mailgun.receiver import MailgunReceiver
 
     _provider_instance.clear()
     try:
@@ -391,4 +392,5 @@ def test_mailgun_provider_is_registered() -> None:
 
     assert isinstance(provider, MailgunProvider)
     assert provider.name == "mailgun"
-    assert provider.receiver is None
+    assert isinstance(provider.receiver, MailgunReceiver)
+    assert provider.receiver.sender is provider.sender
