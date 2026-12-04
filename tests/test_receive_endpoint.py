@@ -1,23 +1,28 @@
-"""Integration tests for POST /api/v1/receive (the Resend webhook endpoint)."""
+"""Integration tests for the provider-neutral inbound webhook routes."""
 
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
+from amail.contracts.receiver import WebhookVerificationError
 from amail.main import app
+from amail.middleware.rate_limit import reset_rate_limits
 
 client = TestClient(app)
 
-WEBHOOK_BODY = {
-    "type": "email.received",
-    "data": {
-        "email_id": "em_123",
-        "from": "sender@example.com",
-        "to": ["support@test.example.com"],
-        "subject": "Test Email",
-    },
-}
+RAW_BODY = json.dumps(
+    {
+        "type": "email.received",
+        "data": {
+            "email_id": "em_123",
+            "from": "sender@example.com",
+            "to": ["support@test.example.com"],
+            "subject": "Test Email",
+        },
+    }
+).encode()
 
 VALID_HEADERS = {
     "svix-id": "msg_testid",
@@ -26,119 +31,134 @@ VALID_HEADERS = {
 }
 
 
-def _mock_settings() -> MagicMock:
-    """Return settings with a fixed webhook signing secret."""
-    settings = MagicMock()
-    settings.resend_webhook_secret = "whsec_testsecret"
-    return settings
+@pytest.fixture(autouse=True)
+def _reset_limiter() -> None:
+    """Start every test with a clean rate-limit window."""
+    reset_rate_limits()
 
 
-def test_receive_webhook_valid_payload_is_processed() -> None:
-    """Verify a signature-valid webhook is forwarded to the receiver."""
-    verify = MagicMock()
+def _provider_with(receiver: MagicMock | None) -> MagicMock:
+    """Build a fake provider exposing the given receiver."""
+    provider = MagicMock()
+    provider.receiver = receiver
+    return provider
+
+
+def test_receive_alias_uses_the_active_provider() -> None:
+    """POST /api/v1/receive dispatches through the active provider."""
     receiver = MagicMock()
-    receiver.receive.return_value = {"status": "forwarded"}
+    receiver.handle.return_value = {"status": "forwarded"}
+    provider = _provider_with(receiver)
 
-    with (
-        patch("amail.routes.messages.resend.Webhooks.verify", new=verify),
-        patch("amail.routes.messages.get_receiver", return_value=receiver),
-        patch("amail.routes.messages.get_settings", return_value=_mock_settings()),
-    ):
-        resp = client.post(
-            "/api/v1/receive",
-            content=json.dumps(WEBHOOK_BODY),
-            headers=VALID_HEADERS,
-        )
+    with patch(
+        "amail.routes.messages.get_provider", return_value=provider
+    ) as get_provider:
+        resp = client.post("/api/v1/receive", content=RAW_BODY, headers=VALID_HEADERS)
 
     assert resp.status_code == 200
     assert resp.json() == {"status": "forwarded"}
-    receiver.receive.assert_called_once_with(WEBHOOK_BODY)
-    verify.assert_called_once_with(
-        {
-            "payload": json.dumps(WEBHOOK_BODY),
-            "headers": {
-                "id": "msg_testid",
-                "timestamp": "1700000000",
-                "signature": "v1,deadbeef",
-            },
-            "webhook_secret": "whsec_testsecret",
-        }
-    )
+    get_provider.assert_called_once_with(None)
+
+    raw_body, headers = receiver.handle.call_args.args
+    assert raw_body == RAW_BODY
+    assert headers["svix-id"] == "msg_testid"
+    assert headers["svix-timestamp"] == "1700000000"
+    assert headers["svix-signature"] == "v1,deadbeef"
 
 
-def test_receive_webhook_missing_headers_returns_400() -> None:
-    """Verify a webhook without the Svix headers is rejected."""
-    resp = client.post(
-        "/api/v1/receive",
-        content=json.dumps(WEBHOOK_BODY),
-    )
-    assert resp.status_code == 400
-    assert resp.json()["detail"] == "Missing Svix webhook headers"
-
-
-def test_receive_webhook_invalid_signature_returns_400() -> None:
-    """A failed signature verification is rejected and never reaches the receiver."""
+def test_receive_named_route_dispatches_to_the_named_provider() -> None:
+    """POST /api/v1/receive/resend asks the registry for that provider."""
     receiver = MagicMock()
+    receiver.handle.return_value = {"status": "ignored"}
+    provider = _provider_with(receiver)
 
-    with (
-        patch(
-            "amail.routes.messages.resend.Webhooks.verify",
-            side_effect=ValueError("no matching signature found"),
-        ),
-        patch("amail.routes.messages.get_receiver", return_value=receiver),
-        patch("amail.routes.messages.get_settings", return_value=_mock_settings()),
-    ):
+    with patch(
+        "amail.routes.messages.get_provider", return_value=provider
+    ) as get_provider:
         resp = client.post(
-            "/api/v1/receive",
-            content=json.dumps(WEBHOOK_BODY),
-            headers=VALID_HEADERS,
-        )
-
-    assert resp.status_code == 400
-    assert resp.json()["detail"] == "Webhook signature verification failed"
-    receiver.receive.assert_not_called()
-
-
-def test_receive_webhook_invalid_payload_returns_400() -> None:
-    """A body that verifies but is not valid JSON is rejected as invalid payload."""
-    with (
-        patch("amail.routes.messages.resend.Webhooks.verify", new=MagicMock()),
-        patch("amail.routes.messages.get_settings", return_value=_mock_settings()),
-    ):
-        resp = client.post(
-            "/api/v1/receive",
-            content="not-json",
-            headers=VALID_HEADERS,
-        )
-
-    assert resp.status_code == 400
-    assert resp.json()["detail"] == "Invalid webhook payload"
-
-
-def test_receive_webhook_non_email_received_event_is_ignored() -> None:
-    """A non email.received event is passed through and reported as ignored."""
-    receiver = MagicMock()
-    receiver.receive.return_value = {
-        "status": "ignored",
-        "reason": "event type not supported",
-    }
-
-    body = {"type": "email.sent", "data": {}}
-
-    with (
-        patch("amail.routes.messages.resend.Webhooks.verify", new=MagicMock()),
-        patch("amail.routes.messages.get_receiver", return_value=receiver),
-        patch("amail.routes.messages.get_settings", return_value=_mock_settings()),
-    ):
-        resp = client.post(
-            "/api/v1/receive",
-            content=json.dumps(body),
-            headers=VALID_HEADERS,
+            "/api/v1/receive/resend", content=RAW_BODY, headers=VALID_HEADERS
         )
 
     assert resp.status_code == 200
-    assert resp.json() == {
-        "status": "ignored",
-        "reason": "event type not supported",
+    assert resp.json() == {"status": "ignored"}
+    get_provider.assert_called_once_with("resend")
+    receiver.handle.assert_called_once()
+
+
+def test_receive_unknown_provider_returns_404() -> None:
+    """An unregistered provider name is reported as not found."""
+    with patch(
+        "amail.routes.messages.get_provider",
+        side_effect=ValueError("Unknown provider: unknown"),
+    ):
+        resp = client.post(
+            "/api/v1/receive/unknown", content=RAW_BODY, headers=VALID_HEADERS
+        )
+
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Unknown provider: unknown"
+
+
+def test_receive_provider_without_receiver_returns_500() -> None:
+    """A provider without an inbound receiver cannot process webhooks."""
+    with patch(
+        "amail.routes.messages.get_provider",
+        return_value=_provider_with(None),
+    ):
+        resp = client.post("/api/v1/receive", content=RAW_BODY, headers=VALID_HEADERS)
+
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == "No receiver configured for active provider"
+
+
+def test_receive_verification_error_returns_400_with_its_message() -> None:
+    """A typed verification failure is a client error and keeps its message."""
+    receiver = MagicMock()
+    receiver.handle.side_effect = WebhookVerificationError(
+        "Missing Svix webhook headers"
+    )
+
+    with patch(
+        "amail.routes.messages.get_provider",
+        return_value=_provider_with(receiver),
+    ):
+        resp = client.post("/api/v1/receive", content=RAW_BODY)
+
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Missing Svix webhook headers"
+    receiver.handle.assert_called_once()
+
+
+def test_receive_invalid_signature_returns_400() -> None:
+    """The existing invalid-signature behavior still returns 400."""
+    receiver = MagicMock()
+    receiver.handle.side_effect = WebhookVerificationError(
+        "Webhook signature verification failed"
+    )
+
+    with patch(
+        "amail.routes.messages.get_provider",
+        return_value=_provider_with(receiver),
+    ):
+        resp = client.post("/api/v1/receive", content=RAW_BODY, headers=VALID_HEADERS)
+
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Webhook signature verification failed"
+
+
+def test_receive_error_outcome_returns_500() -> None:
+    """A receiver outcome with status error becomes a server error."""
+    receiver = MagicMock()
+    receiver.handle.return_value = {
+        "status": "error",
+        "reason": "routing config missing",
     }
-    receiver.receive.assert_called_once_with(body)
+
+    with patch(
+        "amail.routes.messages.get_provider",
+        return_value=_provider_with(receiver),
+    ):
+        resp = client.post("/api/v1/receive", content=RAW_BODY, headers=VALID_HEADERS)
+
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == "routing config missing"

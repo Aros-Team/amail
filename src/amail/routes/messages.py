@@ -1,13 +1,11 @@
 """Email messaging API routes for the Amail service."""
 
 import asyncio
-import json
 from typing import Any
 
-import resend
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from amail.config import get_settings
+from amail.contracts.receiver import WebhookVerificationError
 from amail.dependencies import rate_limit_dependency, require_api_key
 from amail.logging_config import get_logger
 from amail.middleware.rate_limit import get_rate_limiter
@@ -18,7 +16,7 @@ from amail.models.schemas import (
     EmailRequest,
     EmailResponse,
 )
-from amail.providers import get_receiver
+from amail.providers import get_provider
 from amail.services.email_service import EmailService
 
 log = get_logger(__name__)
@@ -89,60 +87,54 @@ def send_batch(request: BatchEmailRequest) -> BatchReport:
     return service.send_batch(request)
 
 
-@router.post(
-    "/receive",
-    summary="Receive email webhook from Resend",
-    description=(
-        "Resend webhook receiver. Verifies Svix signature, processes "
-        "email.received events, forwards to configured target."
-    ),
-    responses={
-        200: {"description": "Webhook processed"},
-        400: {"description": "Missing headers or invalid payload"},
-    },
-    dependencies=[Depends(_receive_limit)],
-)
-async def receive_email(request: Request) -> dict[str, Any]:
-    """Process an incoming Resend webhook with signature verification."""
-    settings = get_settings()
+async def _dispatch_inbound(
+    request: Request, provider_name: str | None = None
+) -> dict[str, Any]:
+    """
+    Hand an inbound webhook to a provider's receiver.
 
-    svix_id = request.headers.get("svix-id")
-    svix_timestamp = request.headers.get("svix-timestamp")
-    svix_signature = request.headers.get("svix-signature")
+    The provider owns its transport: it receives the untouched raw body and the
+    request headers so it can verify the signature and decode the payload.
 
-    if svix_id is None or svix_timestamp is None or svix_signature is None:
-        raise HTTPException(status_code=400, detail="Missing Svix webhook headers")
+    Args:
+        request: The incoming request.
+        provider_name: Provider to use, or ``None`` for the active provider.
+
+    Returns:
+        The receiver's outcome dictionary.
+
+    Raises:
+        HTTPException: ``404`` for an unknown provider, ``400`` when the
+            receiver raises :class:`WebhookVerificationError`, and ``500`` when
+            the provider has no receiver or the receiver reports an error.
+
+    """
+    try:
+        provider = get_provider(provider_name)
+    except ValueError as error:
+        detail = (
+            f"Unknown provider: {provider_name}"
+            if provider_name is not None
+            else "Unknown provider"
+        )
+        raise HTTPException(status_code=404, detail=detail) from error
+
+    receiver = provider.receiver
+    if receiver is None:
+        detail = (
+            "No receiver configured for active provider"
+            if provider_name is None
+            else f"No receiver configured for provider: {provider_name}"
+        )
+        raise HTTPException(status_code=500, detail=detail)
 
     raw_body = await request.body()
-
     try:
-        verify_options: resend.VerifyWebhookOptions = {
-            "payload": raw_body.decode("utf-8"),
-            "headers": {
-                "id": svix_id,
-                "timestamp": svix_timestamp,
-                "signature": svix_signature,
-            },
-            "webhook_secret": settings.resend_webhook_secret,
-        }
-        resend.Webhooks.verify(verify_options)
-    except Exception as e:
-        raise HTTPException(
-            status_code=400, detail="Webhook signature verification failed"
-        ) from e
-
-    try:
-        payload_dict = json.loads(raw_body)
-    except Exception as e:
-        raise HTTPException(status_code=400, detail="Invalid webhook payload") from e
-
-    receiver = get_receiver()
-    if receiver is None:
-        raise HTTPException(
-            status_code=500, detail="No receiver configured for active provider"
+        result = await asyncio.to_thread(
+            receiver.handle, raw_body, dict(request.headers)
         )
-
-    result = await asyncio.to_thread(receiver.receive, payload_dict)
+    except WebhookVerificationError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
     if result.get("status") == "error":
         raise HTTPException(
@@ -150,3 +142,45 @@ async def receive_email(request: Request) -> dict[str, Any]:
         )
 
     return result
+
+
+@router.post(
+    "/receive/{provider}",
+    summary="Receive an inbound webhook for a provider",
+    description=(
+        "Dispatches the raw request to the named provider's receiver. The "
+        "provider verifies its transport signature and decodes the payload; "
+        "verification failures return 400 and processing errors return 500."
+    ),
+    responses={
+        200: {"description": "Webhook processed"},
+        400: {"model": ErrorDetail, "description": "Invalid signature or payload"},
+        404: {"model": ErrorDetail, "description": "Unknown provider"},
+        500: {"model": ErrorDetail, "description": "Receiver missing or failed"},
+    },
+    dependencies=[Depends(_receive_limit)],
+)
+async def receive_provider_email(provider: str, request: Request) -> dict[str, Any]:
+    """Process an inbound webhook through the named provider's receiver."""
+    return await _dispatch_inbound(request, provider)
+
+
+@router.post(
+    "/receive",
+    summary="Receive email webhook from the active provider",
+    description=(
+        "Alias for the active provider's webhook route, so an existing "
+        "provider URL keeps working. The receiver verifies the transport "
+        "signature and decodes the payload."
+    ),
+    responses={
+        200: {"description": "Webhook processed"},
+        400: {"model": ErrorDetail, "description": "Invalid signature or payload"},
+        404: {"model": ErrorDetail, "description": "Unknown active provider"},
+        500: {"model": ErrorDetail, "description": "Receiver missing or failed"},
+    },
+    dependencies=[Depends(_receive_limit)],
+)
+async def receive_email(request: Request) -> dict[str, Any]:
+    """Process an inbound webhook through the active provider's receiver."""
+    return await _dispatch_inbound(request)
