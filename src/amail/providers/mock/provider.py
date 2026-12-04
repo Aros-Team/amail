@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
+from amail.config.routing import load_routing_config
 from amail.contracts.sender import EmailSender
 from amail.logging_config import get_logger
 from amail.providers.base import EmailProvider
@@ -102,3 +103,31 @@ class MockProvider(EmailProvider):
     def __init__(self) -> None:
         self.sender = MockSender()
         self.receiver = MockReceiver(sender=self.sender)
+
+    def check_health(self) -> dict[str, Any]:
+        """
+        Report healthy without a network probe.
+
+        Returns:
+            A mapping with ``status`` healthy, zero latency and status code 200.
+
+        """
+        return {
+            "status": "healthy",
+            "latency_ms": 0.0,
+            "status_code": 200,
+        }
+
+    def webhook_status(self) -> dict[str, Any]:
+        """
+        Report webhook readiness, treating the unsigned mock as configured.
+
+        Returns:
+            A mapping with ``webhook_secret_configured`` always true and
+            ``routes_loaded`` from the routing contract loader.
+
+        """
+        return {
+            "webhook_secret_configured": True,
+            "routes_loaded": load_routing_config() is not None,
+        }

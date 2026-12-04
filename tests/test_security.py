@@ -11,15 +11,6 @@ from amail.main import app
 TEST_API_KEY = "test-secret-api-key-12345"
 
 
-class _StatusError(Exception):
-    """Exception carrying an HTTP status code, mimicking Resend SDK errors."""
-
-    def __init__(self, message: str, status_code: int) -> None:
-        """Initialize the error with a message and HTTP status code."""
-        super().__init__(message)
-        self.status_code = status_code
-
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -188,14 +179,15 @@ def test_batch_send_env_var_overrides_limit() -> None:
 
 
 def test_provider_health_valid_key_returns_healthy() -> None:
-    """GET /health/provider with valid key must return 200 + healthy."""
-    with (
-        patch("amail.routes.health.get_settings") as mock_settings,
-        patch("amail.routes.health.resend") as mock_resend,
-    ):
-        mock_settings.return_value.resend_api_key = "re_valid_key"
-        mock_resend.Domains.list.return_value = {"data": []}
+    """GET /health/provider with a healthy provider must return 200."""
+    provider = MagicMock()
+    provider.check_health.return_value = {
+        "status": "healthy",
+        "latency_ms": 3.0,
+        "status_code": 200,
+    }
 
+    with patch("amail.routes.health.get_provider", return_value=provider):
         client = TestClient(app, raise_server_exceptions=False)
         resp = client.get("/health/provider")
 
@@ -204,42 +196,49 @@ def test_provider_health_valid_key_returns_healthy() -> None:
     ), f"Expected 200 for valid provider health, got {resp.status_code}: {resp.text}"
     body = resp.json()
     assert body["status"] == "healthy"
+    assert body["status_code"] == 200
+    assert "detail" not in body
 
 
 def test_provider_health_missing_key_returns_503() -> None:
     """GET /health/provider with no API key must return 503."""
-    with (
-        patch("amail.routes.health.get_settings") as mock_settings,
-        patch("amail.routes.health.resend") as mock_resend,
-    ):
-        mock_settings.return_value.resend_api_key = ""
-        mock_resend.Domains.list.side_effect = Exception("No API key set")
+    provider = MagicMock()
+    provider.check_health.return_value = {
+        "status": "unhealthy",
+        "status_code": 503,
+        "message": "No API key configured",
+    }
 
+    with patch("amail.routes.health.get_provider", return_value=provider):
         client = TestClient(app, raise_server_exceptions=False)
         resp = client.get("/health/provider")
 
     assert (
         resp.status_code == 503
     ), f"Expected 503 for missing key, got {resp.status_code}: {resp.text}"
+    assert resp.json()["message"] == "No API key configured"
 
 
 def test_provider_health_invalid_key_returns_503() -> None:
-    """GET /health/provider with invalid key must return 503."""
-    auth_error = _StatusError("401 Unauthorized: invalid API key", 401)
+    """GET /health/provider with invalid key must return 503 and auth_error."""
+    provider = MagicMock()
+    provider.check_health.return_value = {
+        "status": "unhealthy",
+        "status_code": 401,
+        "message": "Authentication failed — check API key",
+        "error_category": "auth_error",
+    }
 
-    with (
-        patch("amail.routes.health.get_settings") as mock_settings,
-        patch("amail.routes.health.resend") as mock_resend,
-    ):
-        mock_settings.return_value.resend_api_key = "re_invalid_key"
-        mock_resend.Domains.list.side_effect = auth_error
-
+    with patch("amail.routes.health.get_provider", return_value=provider):
         client = TestClient(app, raise_server_exceptions=False)
         resp = client.get("/health/provider")
 
     assert (
         resp.status_code == 503
     ), f"Expected 503 for invalid key, got {resp.status_code}: {resp.text}"
+    body = resp.json()
+    assert body["error_category"] == "auth_error"
+    assert "re_invalid_key" not in resp.text
 
 
 # ---------------------------------------------------------------------------
