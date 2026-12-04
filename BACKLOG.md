@@ -54,6 +54,33 @@
 
 ---
 
+## US-003 — Provider-neutral inbound contract and provider-owned settings
+
+- status: done
+- value: a second provider must be addable without branching the core. Today the
+  inbound route imports Resend's SDK and the core settings know Resend's keys.
+- acceptance:
+  - `EmailReceiver` exposes a transport-level entry point (raw body plus
+    headers); each provider verifies and parses its own format.
+  - `routes/` contains no provider SDK imports or provider-specific signature
+    code.
+  - `POST /api/v1/receive/{provider}` dispatches to that provider, and
+    `POST /api/v1/receive` remains as an alias for the active provider.
+  - Forwarding uses the active provider's sender, not a hardcoded one.
+  - Provider settings live in the provider package; core `Settings` keeps only
+    generic fields.
+  - Health and webhook reporting delegate to the provider instead of reading
+    Resend keys in the core.
+  - Tests cover valid and invalid signatures, unknown providers, forwarding
+    through the active sender and settings isolation.
+  - An ADR, the contracts document and the webhook sequence are updated.
+- open questions:
+  - Keep `/api/v1/receive` indefinitely as an alias, or deprecate it?
+  - Does health delegation belong in this story or a follow-up?
+  - Keep the `RESEND_*` env var names unchanged for compatibility?
+
+---
+
 ## How to add a story
 
 1. Append a `## US-00N — Title` section.

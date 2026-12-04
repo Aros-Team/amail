@@ -145,3 +145,12 @@
 - foundation: reconstructed from the code on 2026-12-04
 - ADR: docs/planning/adr/004-adopt-two-stage-harness.md
 - approved by: Jorge
+
+## US-003 — Provider-neutral inbound contract and provider-owned settings
+
+- approved by: Jorge at 2026-12-04T21:53:31.986859+00:00
+
+### US-003 — provider-neutral inbound contract (done)
+- 5 activities: contract, generic route, provider health, Resend settings, docs.
+- Commits: 46bb5c1, bdf44a3, 48f8df9, f463c8a, ec0da99.
+- Full suite: 124 passed. Story gate green. Approved by Jorge.
