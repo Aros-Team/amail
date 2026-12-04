@@ -37,18 +37,27 @@
 
 ---
 
-## US-002 — Provider failover
+## US-002 — Outbound provider failover
 
 - status: pending
-- value: a provider outage stops degrading delivery silently; Amail can fall back
-  or alert the operator.
+- value: a provider outage stops degrading outbound delivery silently. Failover
+  covers sending only; inbound stays with one provider per domain because MX
+  records cannot be split reliably.
 - acceptance:
   - Failover behavior is explicit (automatic or operator-driven) and documented.
+  - Only outbound sends fail over; inbound routes and receivers are never
+    switched by this feature.
   - The trigger conditions are typed errors, not string matching.
   - A failed send never duplicates a successful one without an explicit reason.
-  - Tests cover the chosen trigger and the non-trigger paths.
+  - The provider that handled each send is visible in logs and, when relevant, in
+    the batch report.
+  - Tests cover the chosen trigger, the non-trigger paths and the no-duplicate
+    guarantee.
+  - The inbound single-provider constraint is documented in the planning docs
+    and the provider guides.
 - open questions:
   - Automatic failover or a manual switch?
+  - Which provider is primary?
   - Retry budget and ordering between providers?
   - Should batch reports mention which provider handled each email?
 

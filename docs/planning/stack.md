@@ -81,4 +81,5 @@ Dockerfile reads `AMAIL_WORKERS` for self-hosted deployments.
 
 ## 8. Pending decisions
 
-- Automatic failover between providers versus operator-driven switch.
+- Outbound failover between providers: automatic versus operator-driven switch
+  (inbound stays single-provider per domain).

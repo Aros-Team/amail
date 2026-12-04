@@ -60,6 +60,11 @@
   reads `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET` through `ResendSettings`;
   core `Settings` keeps only generic fields and the `EMAIL_PROVIDER` selector.
 - **Auth:** transport signature, not API key.
+- **Single provider per domain:** MX records resolve to one provider, so
+  receiving is not load-balanced or failed over. Two providers may share the
+  same domain for sending (one SPF record including both and one DKIM selector
+  each), but only one owns the inbound MX for a name. Use subdomains for
+  separate inbound paths.
 
 ## 5. Mailgun provider transport
 

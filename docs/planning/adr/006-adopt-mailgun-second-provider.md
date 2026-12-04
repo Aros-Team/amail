@@ -72,6 +72,9 @@ sending domain, one inbound route and no credit card.
   that is rejected and the message is not forwarded.
 - **Negative:** attachments are not forwarded; only `body-html` or `body-plain`
   reaches the forward targets.
+- **Limitation:** both providers can authenticate the same domain for sending,
+  but the inbound MX belongs to one provider. Receiving is single-provider per
+  domain; failover is outbound-only.
 - **Follow-up:** automatic failover between Resend and Mailgun is still an open
   question; today the switch is `EMAIL_PROVIDER` plus a restart.
 - **Implemented:** ACT-01 added the sender and settings, ACT-02 the receiver, and

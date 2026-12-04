@@ -62,6 +62,10 @@ The Resend receiver verifies every inbound webhook using Svix signature
 validation before the payload is processed. This prevents spoofed or tampered
 requests from being processed.
 
+**One inbound owner per domain.** MX records point to a single provider, so
+Resend and Mailgun cannot both receive mail for the same name. If another
+provider owns the MX, use Resend for outbound only.
+
 ### Routing Contract
 
 When an email arrives, Amail matches the recipient against your routing

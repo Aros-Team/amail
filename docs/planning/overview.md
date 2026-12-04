@@ -38,6 +38,9 @@ configuration comes from the environment and a declarative YAML contract.
   provider with authenticated domains.
 - A template engine or campaign tool. The template subsystem was removed; sends
   carry plain text (or HTML from internal reports).
+- Inbound redundancy across providers. The MX records for a name resolve to one
+  provider, so receiving is single-provider per domain. Failover is outbound
+  only; two providers may still share a domain for sending.
 - Multi-tenant accounts, users or billing.
 
 A non-goal is a decision, not a backlog item. Reversing one requires a story and
@@ -67,6 +70,6 @@ The foundation is successful when:
 
 ## 7. Open questions
 
-- Should failover between providers be automatic or an operator action?
+- Should outbound failover between providers be automatic or an operator action?
 - Should inbound attachment handling become part of the contract? Today only the
   message body is forwarded.

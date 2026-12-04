@@ -64,7 +64,11 @@ send can override the sender with `from_email`.
 
 Mailgun receives mail through MX records. If the root domain already receives
 mail (Google Workspace, Microsoft 365, a personal mail server), pointing its MX
-records at Mailgun would break that mailbox.
+records at Mailgun would break that mailbox. The same applies to a second email
+provider: Resend and Mailgun cannot both own the MX for the same name, because
+mail is delivered to one provider, not balanced between them. If Resend owns
+`example.com`, use Mailgun for outbound only or give it a dedicated inbound
+subdomain.
 
 **Use an inbound subdomain.** For example, keep `example.com` for human mail and
 send inbound mail to `mg.example.com`:

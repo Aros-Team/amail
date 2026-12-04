@@ -21,6 +21,12 @@ Diagram: `docs/planning/c4/context.puml`.
 | Mailgun webhook | Optional inbound route events | Rejected with 400 when the HMAC or timestamp does not verify |
 | Platform secret manager | API keys, webhook secret, routing YAML | Startup fails in production when the API key is missing |
 
+**Sending versus receiving.** Two providers may authenticate the same domain for
+outbound sending: one SPF record includes both and each provider publishes its
+own DKIM selector. Receiving is different. The MX records for a name resolve to
+one provider, so inbound is single-provider per domain and failover does not
+apply to it. Separate inbound paths need subdomains.
+
 ## 2. Containers
 
 Diagram: `docs/planning/c4/container.puml`.
