@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     email_provider: str = "resend"
     email_fallback_providers: str = ""
     environment: str = "development"
-    version: str = "1.3.2"  # x-release-please-version
+    version: str = "1.4.0"  # x-release-please-version
     log_level: str = "INFO"
     max_batch_size: int = 25
 

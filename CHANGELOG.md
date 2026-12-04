@@ -3,6 +3,33 @@
 All notable changes to this project are documented in this file.
 Releases follow the service version reported by the API (`app.version`).
 
+## [1.4.0](https://github.com/Aros-Team/amail/compare/v1.3.2...v1.4.0) (2026-12-04)
+
+
+### Features
+
+* **failover:** add optional outbound provider failover (ACT-01) ([6e2897d](https://github.com/Aros-Team/amail/commit/6e2897d59a04596553a89cdfcc1b39f8629ba4e6))
+* **failover:** wire failover into the email service (ACT-02) ([d33831b](https://github.com/Aros-Team/amail/commit/d33831bc3fa3bfd2746449e41ed24f7d741e35ec))
+* **inbound:** generic receive route by provider (ACT-02) ([bdf44a3](https://github.com/Aros-Team/amail/commit/bdf44a3009c4088227fb2742a3031a4d86215f74))
+* **inbound:** provider-owned webhook contract (ACT-01) ([46bb5c1](https://github.com/Aros-Team/amail/commit/46bb5c1a5a7a10429db3b4e9ec0d0ced2dfdad25))
+* **mailgun:** add inbound webhook receiver (ACT-02) ([70c6568](https://github.com/Aros-Team/amail/commit/70c6568fdd7c86ea01fdd69618a9f1db4d9b16e8))
+* **mailgun:** add Mailgun sender provider (ACT-01) ([3fcd064](https://github.com/Aros-Team/amail/commit/3fcd0644a0353960aae19286eb2c8f0fec56b8b4))
+* **mailgun:** add provider health probe (ACT-04) ([69d71e1](https://github.com/Aros-Team/amail/commit/69d71e1c9cb517b1f8bcf81cc39e3a89c870dca7))
+
+
+### Bug Fixes
+
+* **resend:** classify connection and server errors for failover (ACT-04) ([ed38b35](https://github.com/Aros-Team/amail/commit/ed38b35d5801e7454a1c67b62a85dbbc1415f875))
+
+
+### Documentation
+
+* document outbound-only failover and single-provider inbound ([79b9a55](https://github.com/Aros-Team/amail/commit/79b9a55abf92ba4278e7870e0f981ff1b9404b09))
+* **failover:** document optional outbound failover (ACT-03) ([fdddbde](https://github.com/Aros-Team/amail/commit/fdddbded7c49bb16eede4c4ef6107750923d30ec))
+* **inbound:** reflect provider-owned transport and settings (ACT-05) ([ec0da99](https://github.com/Aros-Team/amail/commit/ec0da99804ac147b7c96c9c67f73e45f6ed5a0c6))
+* **mailgun:** add provider guide and ADR-006 (ACT-03) ([9cd6d62](https://github.com/Aros-Team/amail/commit/9cd6d626409716f3f9f5b269c429e1b3ddc46fd0))
+* **readme:** list supported email features ([5141080](https://github.com/Aros-Team/amail/commit/5141080a948ad8f903d5c2bfdd4fc7b69126696e))
+
 ## [1.3.2](https://github.com/Aros-Team/amail/compare/v1.3.1...v1.3.2) (2026-09-03)
 
 
