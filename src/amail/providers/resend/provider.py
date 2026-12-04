@@ -6,7 +6,12 @@ from amail.providers.resend.sender import ResendSender
 
 
 class ResendProvider(EmailProvider):
-    """Concrete email provider backed by the Resend API."""
+    """
+    Concrete email provider backed by the Resend API.
+
+    The provider builds one sender and injects it into the receiver, so inbound
+    forwarding uses the same configured sender as outbound sending.
+    """
 
     name = "resend"
 

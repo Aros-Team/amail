@@ -9,7 +9,7 @@
 | --- | --- | --- | --- | --- |
 | Send API | Amail | Application code | HTTPS / JSON | v1 |
 | Batch send API | Amail | Application code | HTTPS / JSON | v1 |
-| Inbound webhook | Resend | Amail | HTTPS / form + Svix headers | v1 |
+| Inbound webhook | Provider | Amail | HTTPS / raw body + transport headers | v1 |
 | Health API | Amail | Platform probes, operators | HTTPS / JSON | v1 |
 | Provider contract | Amail | Provider packages | Python Protocols | v1 |
 | Routing contract | Operator | Amail | YAML (env or file) | v1 |
@@ -39,14 +39,22 @@
 
 ## 4. Inbound webhook
 
-- **Producer:** Resend. **Consumer:** `POST /api/v1/receive`.
-- **Input:** raw body plus `svix-id`, `svix-timestamp`, `svix-signature`.
-- **Verification:** Svix signature over the raw body with
-  `RESEND_WEBHOOK_SECRET`; any failure returns `400`.
-- **Processing:** only `email.received` is handled. Accepted recipients come from
-  the routing contract; content is fetched from Resend with bounded retry and
-  forwarded to the resolved targets. Outcome: `forwarded`, `ignored` or `error`.
-- **Auth:** signature, not API key.
+- **Producer:** any registered provider. **Consumer:**
+  `POST /api/v1/receive/{provider}`; `POST /api/v1/receive` stays as an alias
+  for the active provider.
+- **Input:** the raw request body plus the provider's transport headers. Resend
+  sends `svix-id`, `svix-timestamp` and `svix-signature`.
+- **Verification:** the receiver owns it. `EmailReceiver.handle(raw_body,
+  headers)` verifies and parses the transport; the core never imports a provider
+  SDK. Resend verifies the Svix signature over the raw body with its webhook
+  secret. Any verification or decode failure raises `WebhookVerificationError`,
+  which the route maps to `400`.
+- **Processing:** `handle` delegates the parsed payload to `receive(payload)`.
+  Only `email.received` is handled. Accepted recipients come from the routing
+  contract; content is fetched from the provider with bounded retry and
+  forwarded through the provider's injected sender. Outcome: `forwarded`,
+  `ignored` or `error`.
+- **Auth:** transport signature, not API key.
 
 ## 5. Health API
 
@@ -65,12 +73,21 @@
 ```text
 EmailSender.send(to, subject, html=None, text=None, options=None) -> dict
 EmailSender.send_with_retry(..., max_attempts=3) -> dict
+EmailReceiver.handle(raw_body: bytes, headers: Mapping[str, str]) -> dict
 EmailReceiver.receive(payload: dict) -> dict
 ```
 
 - `send` returns `{"id", "request_id"}`; failures raise typed `EmailError`
   subclasses from the provider.
 - `send_with_retry` retries only retryable errors and preserves the request id.
+- `handle` verifies the provider transport (signature, timestamp, decoding) and
+  parses the raw body into the provider's payload. It raises
+  `WebhookVerificationError` on a verification or decode failure; any other
+  outcome is returned as a status dictionary.
+- `receive` processes an already parsed payload. Providers split transport
+  concerns (`handle`) from message processing (`receive`).
+- A provider constructs its sender once and injects it into its receiver; the
+  receiver must not build a second sender.
 - A provider self-registers in `providers/<name>/__init__.py` and is selected by
   `EMAIL_PROVIDER`.
 - Adding a provider must not change routes or services; it adds a package and an
