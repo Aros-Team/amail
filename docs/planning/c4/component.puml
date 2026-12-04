@@ -1,0 +1,27 @@
+@startuml
+!include <C4/C4_Component>
+
+title Amail — Components (API container)
+
+Container_Boundary(api, "Amail API") {
+  Component(routes, "Routes", "FastAPI routers", "HTTP surface: send, receive, health")
+  Component(deps, "Dependencies", "FastAPI dependencies", "API key auth and rate limits")
+  Component(services, "Services", "Python", "EmailService, batch reporting")
+  Component(providers, "Providers", "Registry + packages", "Resend and Mock senders/receivers")
+  Component(contracts, "Contracts", "typing.Protocol", "EmailSender and EmailReceiver")
+  Component(config, "Config", "Pydantic settings + YAML", "Env settings and routing contract")
+  Component(models, "Models", "Pydantic", "Request, response and error schemas")
+}
+
+System_Ext(resend, "Resend")
+
+Rel(routes, deps, "Uses")
+Rel(routes, services, "Calls")
+Rel(routes, models, "Validates with")
+Rel(services, providers, "Delegates through")
+Rel(providers, contracts, "Implements")
+Rel(providers, config, "Reads settings")
+Rel(providers, resend, "Calls API / verifies webhook", "HTTPS")
+Rel(config, models, "Produces")
+
+@enduml

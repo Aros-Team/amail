@@ -84,7 +84,7 @@ fallback:
   forwards: []
 ```
 
-See [`config/amail.example.yml`](../../config/amail.example.yml) for the full
+See [`config/amail.example.yml`](https://github.com/aros-team/amail/blob/main/config/amail.example.yml) for the full
 template.
 
 ## 5. Verify It Works

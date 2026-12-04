@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """
-Bootstrap the harness tracking structure for the amail project.
+Create the local tracking structure for the two-stage harness.
 
-Run with: uv run python scripts/build_harness.py [project_name] [description]
+Run with: ``uv run python scripts/build_harness.py [project_name] [description]``
 
-Creates (only if missing):
-  - activities.json
-  - progress/current.md
-  - progress/history.md
-  - progress/explore/
+Creates, only if missing:
+
+- ``.harness/state.json`` with ``stage: planning``
+- ``activities.json`` with the schema pointer
+- ``BACKLOG.md`` with the story template
+- ``progress/current.md``, ``progress/history.md`` and ``progress/explore/``
+- ``docs/planning/{adr,c4,sequences}/``
+
+It never creates planning docs, source code or tests. Those are the work.
 """
 
 from __future__ import annotations
@@ -17,78 +21,128 @@ import json
 import sys
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 
-CURRENT_MD_TEMPLATE = """# Current Session
+BACKLOG_TEMPLATE = """# Backlog
 
-## Activity
-- ID:
-- Name:
-- Type:
-- Status:
+> User stories live here. Write them coarse: a want, the value behind it, and
+> the acceptance bullets you already know. Open questions are expected.
+>
+> Status: `pending` | `active` | `awaiting-approval` | `done` | `dropped`
+> Exactly one story may be `active` at a time.
 
-## Tasks
-- Current:
-- Pending:
+---
+
+## US-001 — Replace with your first story
+
+- status: pending
+- value: what the user gets from this
+- acceptance:
+  - a concrete observable outcome
+- open questions:
+  - anything the agent must ask before starting
+
+---
+
+## How to add a story
+
+1. Append a `## US-00N — Title` section.
+2. Fill `status`, `value`, `acceptance` and `open questions`.
+3. Do not write activities or tasks here; that is the orchestrator's job.
+"""
+
+CURRENT_TEMPLATE = """# Current Session
+
+## Stage
+
+- planning
+
+## Story
+
+- ID: —
+- Title: —
+- Status: —
 
 ## Plan
 
+- (write the plan while working)
+
 ## Notes
+
+- (decisions, findings, links)
 
 ## Blockers
 
+- (none)
+"""
+
+HISTORY_TEMPLATE = """# Session History
+
+> Append-only log of completed sessions, stories and migrations.
+
 ---
 """
 
-HISTORY_MD_TEMPLATE = """# Session History
 
-> Append-only log of completed sessions/activities.
+def write_if_missing(path: Path, content: str) -> None:
+    """Write ``content`` only when ``path`` does not exist."""
+    if path.exists():
+        print(f"exists  {path.relative_to(ROOT)}")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    print(f"created {path.relative_to(ROOT)}")
 
----
-"""
 
+def main() -> int:
+    """Create the harness structure and print what changed."""
+    project = sys.argv[1] if len(sys.argv) > 1 else "amail"
+    description = sys.argv[2] if len(sys.argv) > 2 else "Aros mail system"
 
-def init_project(project_name: str, description: str) -> None:
-    """Create the harness tracking files if they do not already exist."""
-    print(f"Initializing project structure: {project_name}")
-
-    progress_dir = PROJECT_ROOT / "progress"
-    progress_dir.mkdir(parents=True, exist_ok=True)
-    (progress_dir / "explore").mkdir(parents=True, exist_ok=True)
-
-    activities_path = PROJECT_ROOT / "activities.json"
-    if not activities_path.exists():
-        activities_path.write_text(
-            json.dumps(
-                {"project": project_name, "description": description, "activities": []},
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
+    print(f"Initializing {project} harness structure")
+    write_if_missing(
+        ROOT / ".harness" / "state.json",
+        json.dumps(
+            {
+                "project": project,
+                "description": description,
+                "stage": "planning",
+                "startedAt": None,
+                "approvedBy": None,
+            },
+            indent=2,
         )
-        print("Created activities.json")
-    else:
-        print("activities.json already exists")
+        + "\n",
+    )
+    write_if_missing(
+        ROOT / "activities.json",
+        json.dumps(
+            {
+                "$schema": "./docs/harness/activities.schema.json",
+                "project": project,
+                "description": description,
+                "activities": [],
+            },
+            indent=2,
+        )
+        + "\n",
+    )
+    write_if_missing(ROOT / "BACKLOG.md", BACKLOG_TEMPLATE)
+    write_if_missing(ROOT / "progress" / "current.md", CURRENT_TEMPLATE)
+    write_if_missing(ROOT / "progress" / "history.md", HISTORY_TEMPLATE)
+    write_if_missing(ROOT / "progress" / "explore" / ".gitkeep", "")
+    for folder in ("adr", "c4", "sequences"):
+        (ROOT / "docs" / "planning" / folder).mkdir(parents=True, exist_ok=True)
 
-    current_md = progress_dir / "current.md"
-    if not current_md.exists():
-        current_md.write_text(CURRENT_MD_TEMPLATE, encoding="utf-8")
-        print("Created progress/current.md")
-    else:
-        print("progress/current.md already exists")
-
-    history_md = progress_dir / "history.md"
-    if not history_md.exists():
-        history_md.write_text(HISTORY_MD_TEMPLATE, encoding="utf-8")
-        print("Created progress/history.md")
-    else:
-        print("progress/history.md already exists")
-
-    print("Project initialization complete.")
+    print(
+        "\nNext:\n"
+        "  1. Write docs/planning/* and BACKLOG.md (PLANNING stage).\n"
+        "  2. uv run python scripts/harness.py --planning\n"
+        "  3. Ask the user, then: --start-dev --user-approved --by <name>\n"
+        "  4. Pick a story, set it to 'active', then: --schedule\n"
+    )
+    return 0
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:]
-    project_name = args[0] if args else "amail"
-    description = args[1] if len(args) > 1 else "Aros mail system"
-    init_project(project_name, description)
+    sys.exit(main())

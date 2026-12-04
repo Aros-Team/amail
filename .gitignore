@@ -1,13 +1,33 @@
 .env
+.env.*
+!.env.example
 config/amail.yml
-**/__pycache__
-.ruff_cache
-.pytest_cache
-**/venv
+**/__pycache__/
+*.py[cod]
+.venv/
+**/venv/
+venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+src/amail.egg-info/
+dist/
+build/
+site/
+docs/site/
+node_modules/
 deploy.sh
 informe.md
-src/amail.egg-info/
 
-# Harness tracking (session state, not tracked)
-activities.json
-progress/*
+# Harness: local session state (state.json is tracked)
+/activities.json
+/progress/current.md
+/progress/explore/*
+!/progress/explore/.gitkeep
+/.harness/*
+!/.harness/state.json
+
+# Logs and local noise
+*.log
+*.tmp
+.DS_Store

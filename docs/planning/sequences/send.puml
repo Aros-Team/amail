@@ -1,0 +1,26 @@
+@startuml
+title Send a single email
+
+actor "Client" as C
+participant "routes/messages" as R
+participant "EmailService" as S
+participant "EmailSender" as P
+participant "Resend API" as X
+
+C -> R : POST /api/v1/send (X-API-Key)
+R -> R : require_api_key, rate limit, validate
+R -> S : send(EmailRequest)
+S -> P : send_with_retry(to, subject, text, options)
+P -> X : POST /emails
+X --> P : id, request_id
+P --> S : result
+S --> R : EmailResponse(success=true)
+R --> C : 200
+
+note over S
+  Provider failures are caught and returned as
+  EmailResponse(success=false); the service never raises
+  for a send failure.
+end note
+
+@enduml

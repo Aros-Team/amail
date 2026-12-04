@@ -1,0 +1,94 @@
+# Architecture
+
+> The shape of Amail: context, containers, components and the rules that hold
+> them together. Reconstructed from the code on 2026-12-04.
+
+## 1. System context
+
+Amail is an HTTP email service. Applications send email to it; inbound email
+arrives from the provider as a signed webhook; accepted messages are forwarded
+through the same sending path. It depends on Resend for delivery and inbound
+events, and on a declarative YAML routing contract for addresses and targets.
+
+Diagram: `docs/planning/c4/context.puml`.
+
+| External system | Purpose | Failure behavior |
+| --- | --- | --- |
+| Resend API | Outbound delivery, inbound content fetch | Send returns `EmailResponse(success=False)`; health reports unhealthy |
+| Resend webhook | Inbound `email.received` events | Rejected with 400 when the signature does not verify |
+| Platform secret manager | API keys, webhook secret, routing YAML | Startup fails in production when the API key is missing |
+
+## 2. Containers
+
+Diagram: `docs/planning/c4/container.puml`.
+
+| Container | Technology | Responsibility |
+| --- | --- | --- |
+| Amail API | Python 3.11+, FastAPI, uvicorn | HTTP surface, validation, provider orchestration |
+| Amail container image | Docker, Cloud Run or any container host | Runtime unit; one process, configurable workers |
+| Resend | External SaaS | SMTP delivery, inbound reception, message storage for fetch |
+| Routing file / secret | YAML (`AMAIL_ROUTES`, `AMAIL_ROUTES_FILE`, `config/amail.yml`) | Domain, accepted recipients, forward targets, fallback |
+
+Rules:
+
+- Amail owns no data store. State is request-scoped plus a process-local rate
+  limiter.
+- Every external call has a timeout and a documented failure mode.
+- Cross-boundary contracts live in `docs/planning/contracts.md`.
+
+## 3. Components
+
+Diagram: `docs/planning/c4/component.puml`.
+
+Dependencies flow one way: **routes → services → providers → contracts**.
+
+| Layer | Contains | May import from |
+| --- | --- | --- |
+| `routes/` | `health`, `messages` | services, models, config, middleware |
+| `services/` | `EmailService`, batch reporter | providers, models, config |
+| `providers/` | `resend`, `mock`, registry, base class | contracts, config, exceptions |
+| `contracts/` | `EmailSender`, `EmailReceiver` Protocols | typing only |
+| `models/` | Pydantic schemas, error bodies | pydantic |
+| `config/` | `Settings`, routing contract loader | pydantic-settings, yaml |
+| `middleware/` | rate limiter, body-limit middleware | starlette |
+| `dependencies.py` | API key and rate-limit dependencies | fastapi, middleware |
+
+Rules:
+
+- No cycles between layers.
+- Routes never call the provider SDK directly, except the pure cryptographic
+  webhook signature check in `routes/messages.py`.
+- Providers never import routes or services. The receiver receives its sender by
+  injection, not by constructing one.
+- A new layer or a new top-level package needs an ADR.
+
+## 4. Data
+
+- No database, no object storage, no queue.
+- Environment settings are validated by a cached Pydantic `Settings`.
+- The routing contract is loaded and validated once per process.
+- Rate limiting is in-memory and per instance; it is defense in depth, not a
+  shared quota. See ADR-001.
+
+## 5. Cross-cutting concerns
+
+- **Configuration**: `Settings` for env vars; routing contract for domain and
+  rules. No scattered `os.getenv`.
+- **Secrets**: API keys and webhook secrets come from env or the platform secret
+  manager; never from the image.
+- **Logging**: structlog event name first, `request_id` on send paths,
+  `duration_ms` for external calls, no secrets or full bodies.
+- **Errors**: hierarchy rooted at `EmailError`; providers map SDK failures to
+  retryable and non-retryable types; routes translate to HTTP.
+- **Authentication**: `X-API-Key` on send endpoints, constant-time comparison;
+  the webhook uses Svix signature verification and no API key.
+- **Rate limits**: per-group sliding window in memory; overrides via
+  `AMAIL_RATE_LIMIT_*`.
+- **Health**: `/health`, `/health/provider`, `/health/webhook`; public and
+  credential-tolerant.
+
+## 6. Decisions
+
+Decisions live in `docs/planning/adr/`. This document describes the current
+state; ADRs record why it changed. A story that changes the architecture updates
+this document and adds an ADR in the same activity.

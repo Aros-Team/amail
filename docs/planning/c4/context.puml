@@ -1,0 +1,20 @@
+@startuml
+!include <C4/C4_Context>
+
+title Amail — System Context
+
+Person(dev, "Application developer", "Sends transactional email through the API")
+Person(operator, "Service operator", "Deploys the container and configures routing")
+
+System(amail, "Amail", "Stateless email microservice: send, receive, forward")
+
+System_Ext(resend, "Resend", "Outbound delivery and inbound email events")
+System_Ext(secrets, "Platform secret manager", "API keys, webhook secret, routing YAML")
+
+Rel(dev, amail, "Sends email", "HTTPS / JSON")
+Rel(operator, amail, "Deploys and configures", "Docker / env")
+Rel(amail, resend, "Sends email and fetches inbound content", "HTTPS API")
+Rel(resend, amail, "Posts inbound webhook", "HTTPS")
+Rel(amail, secrets, "Reads configuration", "env / mounted secret")
+
+@enduml

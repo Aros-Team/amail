@@ -60,7 +60,7 @@ EMAIL_PROVIDER=resend
 RESEND_API_KEY=re_xxxxx
 ```
 
-See [Configuration](../README.md#configuration) for the full variable
+See [Configuration](https://github.com/aros-team/amail#configuration) for the full variable
 reference.
 
 ## Routing Contract
@@ -97,7 +97,7 @@ services:
       - ./config/amail.yml:/app/config/amail.yml:ro
 ```
 
-See [`config/amail.example.yml`](../../config/amail.example.yml) for the
+See [`config/amail.example.yml`](https://github.com/aros-team/amail/blob/main/config/amail.example.yml) for the
 contract template.
 
 ## VPS Deployment
