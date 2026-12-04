@@ -13,7 +13,7 @@
 
 ## US-001 — Add a second provider with inbound webhook
 
-- status: pending
+- status: done
 - value: Amail stops depending on a single vendor: a second provider gives a
   fallback path and validates that the provider contract is real.
 - acceptance:

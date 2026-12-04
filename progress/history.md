@@ -154,3 +154,13 @@
 - 5 activities: contract, generic route, provider health, Resend settings, docs.
 - Commits: 46bb5c1, bdf44a3, 48f8df9, f463c8a, ec0da99.
 - Full suite: 124 passed. Story gate green. Approved by Jorge.
+
+## US-001 — Add a second provider with inbound webhook
+
+- approved by: Jorge at 2026-12-04T22:19:03.364221+00:00
+
+### US-001 — Mailgun as the second provider (done)
+- 4 activities: sender, inbound receiver, docs, health probe.
+- Commits: 3fcd064, 70c6568, 9cd6d62, 69d71e1.
+- Full suite: 180 passed. Story gate green. Approved by Jorge.
+- Limits: attachments not forwarded, 15-minute replay window, free plan.
