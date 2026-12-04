@@ -55,12 +55,17 @@ production.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `EMAIL_PROVIDER` | No | `resend` | Active provider: `resend` or `mock` |
+| `EMAIL_PROVIDER` | No | `resend` | Active provider: `resend`, `mailgun` or `mock` |
 | `RESEND_API_KEY` | Yes | — | Resend API key (starts with `re_`). See [Resend setup](docs/providers/resend.md) |
 | `RESEND_WEBHOOK_SECRET` | Yes* | — | Webhook signing secret (starts with `whsec_`) for inbound email verification |
+| `MAILGUN_API_KEY` | Yes** | — | Mailgun private API key (starts with `key-`). See [Mailgun setup](docs/providers/mailgun.md) |
+| `MAILGUN_DOMAIN` | Yes** | — | Verified Mailgun sending domain |
+| `MAILGUN_WEBHOOK_SIGNING_KEY` | Yes** | — | HTTP webhook signing key for inbound HMAC verification |
+| `MAILGUN_REGION` | No | `us` | Mailgun API region: `us` or `eu` |
 | `ADMIN_EMAIL` | No | — | Recipient for batch failure reports |
 
-*Required for inbound email forwarding.
+*Required for inbound email forwarding with Resend.
+**Required only when `EMAIL_PROVIDER=mailgun`.
 
 #### Inbound Routing
 
@@ -108,10 +113,15 @@ Amail runs anywhere you can run a container.
 |---|---|---|---|
 | `POST` | `/api/v1/send` | Yes | Send a single email |
 | `POST` | `/api/v1/send/batch` | Yes | Send multiple emails (batch) |
-| `POST` | `/api/v1/receive` | No | Inbound email webhook (Resend) |
+| `POST` | `/api/v1/receive/{provider}` | No | Inbound email webhook for a provider (primary) |
+| `POST` | `/api/v1/receive` | No | Alias for the active provider's inbound webhook |
 | `GET` | `/health` | No | Liveness probe |
 | `GET` | `/health/provider` | No | Provider connectivity check |
 | `GET` | `/health/webhook` | No | Webhook configuration check |
+
+Inbound URLs should name the provider (`/api/v1/receive/resend`,
+`/api/v1/receive/mailgun`); `/api/v1/receive` remains as an alias for the active
+`EMAIL_PROVIDER`.
 
 Full request/response schemas are available at `/openapi.json` in development
 mode (`ENVIRONMENT != production`).
@@ -134,6 +144,7 @@ curl -X POST http://localhost:8000/api/v1/send \
 | Provider | Status | Docs |
 |---|---|---|
 | Resend | Production | [Setup guide](docs/providers/resend.md) |
+| Mailgun | Production (optional) | [Setup guide](docs/providers/mailgun.md) |
 | Mock | Testing | [Setup guide](docs/providers/mock.md) |
 
 ## Security
@@ -145,8 +156,11 @@ curl -X POST http://localhost:8000/api/v1/send \
   by default.
 - **API key rotation**: rotate `AMAIL_API_KEY` periodically. The key is
   checked on every request to send endpoints.
-- **Webhook verification**: inbound email webhooks are verified using Svix
-  signature validation. Always set `RESEND_WEBHOOK_SECRET`.
+- **Webhook verification**: each provider verifies its own inbound transport
+  signature (Resend uses Svix signature validation; Mailgun uses HMAC-SHA256
+  over `timestamp + token`). Set the matching secret
+  (`RESEND_WEBHOOK_SECRET` or `MAILGUN_WEBHOOK_SIGNING_KEY`) when that provider
+  handles inbound mail.
 
 ## License
 

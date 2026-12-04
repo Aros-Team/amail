@@ -1,0 +1,31 @@
+@startuml
+title Inbound webhook and forwarding
+
+participant "Provider" as X
+participant "POST /api/v1/receive/{provider}" as R
+participant "Receiver" as RC
+participant "Routing contract" as RCfg
+participant "EmailSender" as S
+
+X -> R : email.received + transport headers
+R -> RC : handle(raw_body, headers)
+RC -> RC : verify signature, decode payload
+alt invalid signature or payload
+  RC --> R : WebhookVerificationError
+  R --> X : 400
+else valid
+  RC -> RC : receive(payload)
+  RC -> RCfg : resolve(recipients)
+  alt no forwarding targets
+    RC --> R : status=ignored
+  else targets found
+    RC -> X : GET /emails/{email_id} (bounded retry)
+    X --> RC : html or text
+    RC -> S : send(FWD: subject, html)
+    S --> RC : result
+    RC --> R : status=forwarded
+  end
+  R --> X : 200
+end
+
+@enduml

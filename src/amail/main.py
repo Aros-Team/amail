@@ -8,6 +8,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from amail.logging_config import configure_logging
+from amail.providers.mailgun import MailgunProvider  # noqa: F401 - register provider
 from amail.providers.mock import MockProvider  # noqa: F401 - register provider
 from amail.providers.resend import ResendProvider  # noqa: F401 - register provider
 from amail.routes import health, messages

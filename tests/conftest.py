@@ -9,8 +9,6 @@ import amail.providers.mock  # noqa: F401 — ensure mock provider is registered
 def mock_settings() -> MagicMock:
     """Create a mocked Settings object with known test values."""
     settings = MagicMock()
-    settings.resend_api_key = "re_test_key"
-    settings.resend_webhook_secret = "whsec_test"
     settings.admin_email = "admin@test.example.com"
     settings.email_provider = "mock"
     settings.environment = "test"

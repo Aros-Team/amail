@@ -1,0 +1,50 @@
+site_name: Amail
+site_description: Lightweight, self-hosted email microservice
+docs_dir: docs
+theme:
+  name: mkdocs
+nav:
+  - Overview: planning/overview.md
+  - Architecture: planning/architecture.md
+  - Stack: planning/stack.md
+  - Structure: planning/structure.md
+  - Contracts: planning/contracts.md
+  - ADR:
+      - Index: planning/adr/README.md
+      - 001 Rate limiting: planning/adr/001-rate-limiting-infra.md
+      - 002 Routing convention: planning/adr/002-routing-convention-amail-yml.md
+      - 003 Provider architecture: planning/adr/003-provider-architecture.md
+      - 004 Two-stage harness: planning/adr/004-adopt-two-stage-harness.md
+      - 005 Provider-owned inbound: planning/adr/005-provider-owned-inbound-contract.md
+      - 006 Mailgun second provider: planning/adr/006-adopt-mailgun-second-provider.md
+  - Harness:
+      - Architecture: harness/architecture.md
+      - Development: harness/development.md
+      - Verification: harness/verification.md
+      - Testing: harness/testing.md
+      - Conventions: harness/conventions.md
+      - Structure: harness/structure.md
+      - Checkpoints: harness/CHECKPOINTS.md
+      - Git tracking: harness/git-tracking.md
+  - Providers:
+      - Resend: providers/resend.md
+      - Mailgun: providers/mailgun.md
+      - Mock: providers/mock.md
+  - Deploy:
+      - Docker: deploy/docker.md
+      - Cloud Run: deploy/cloud-run.md
+  - API Reference: api.md
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            show_source: false
+            docstring_style: google
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+not_in_nav: |
+  /planning/adr/adr-template.md

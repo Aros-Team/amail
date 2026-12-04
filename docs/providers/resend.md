@@ -43,8 +43,10 @@ To receive and forward incoming emails, configure a Resend webhook:
 2. Click **Add Endpoint**
 3. Enter your Amail receive URL:
    ```
-   https://your-domain.com/api/v1/receive
+   https://your-domain.com/api/v1/receive/resend
    ```
+   The generic `/api/v1/receive` URL still works as an alias for the active
+   provider, but the provider-scoped URL is the primary one.
 4. Select the **email.received** event
 5. Copy the signing secret (starts with `whsec_`)
 
@@ -56,8 +58,9 @@ RESEND_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxx
 
 ### Webhook Verification
 
-Amail verifies every inbound webhook using Svix signature validation. This
-prevents spoofed or tampered requests from being processed.
+The Resend receiver verifies every inbound webhook using Svix signature
+validation before the payload is processed. This prevents spoofed or tampered
+requests from being processed.
 
 ### Routing Contract
 
@@ -84,7 +87,7 @@ fallback:
   forwards: []
 ```
 
-See [`config/amail.example.yml`](../../config/amail.example.yml) for the full
+See [`config/amail.example.yml`](https://github.com/aros-team/amail/blob/main/config/amail.example.yml) for the full
 template.
 
 ## 5. Verify It Works

@@ -8,8 +8,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Environment-driven application settings."""
 
-    resend_api_key: str = ""
-    resend_webhook_secret: str = ""
     admin_email: str = ""
     api_key: str = ""
     email_provider: str = "resend"

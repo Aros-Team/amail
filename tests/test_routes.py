@@ -2,7 +2,6 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from amail.config.routing import RoutingConfig
 from amail.main import app
 
 client = TestClient(app)
@@ -55,49 +54,89 @@ def test_send_failure_returns_500() -> None:
     assert resp.json()["detail"] == "provider down"
 
 
-def test_provider_health_missing_key_returns_503() -> None:
-    """Verify /health/provider returns 503 when no API key is configured."""
-    settings = MagicMock()
-    settings.resend_api_key = ""
-
-    with patch("amail.routes.health.get_settings", return_value=settings):
-        resp = client.get("/health/provider")
-
-    assert resp.status_code == 503
-    body = resp.json()["detail"]
-    assert body["status"] == "unhealthy"
-    assert "API key" in body["message"]
+# --- GET /health/provider delegates to the active provider ---
 
 
-def test_provider_health_valid_key_calls_domains_list() -> None:
-    """Verify /health/provider calls domains.list() and reports healthy."""
-    settings = MagicMock()
-    settings.resend_api_key = "re_test_key"
+def test_provider_health_healthy_comes_from_provider() -> None:
+    """A healthy provider result becomes a 200 model response."""
+    provider = MagicMock()
+    provider.check_health.return_value = {
+        "status": "healthy",
+        "latency_ms": 1.25,
+        "status_code": 200,
+    }
 
-    with (
-        patch("amail.routes.health.get_settings", return_value=settings),
-        patch("amail.routes.health.resend.Domains.list", return_value={"data": []}),
-        patch("amail.providers.resend.sender.ResendSender.__init__", return_value=None),
-    ):
+    with patch("amail.routes.health.get_provider", return_value=provider):
         resp = client.get("/health/provider")
 
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "healthy"
+    assert body["latency_ms"] == 1.25
+    assert body["status_code"] == 200
+    assert body["timestamp"]
+    assert "detail" not in body
+    provider.check_health.assert_called_once_with()
+
+
+def test_provider_health_unhealthy_returns_503_model_body() -> None:
+    """An unhealthy provider result is returned as the model body, not detail."""
+    provider = MagicMock()
+    provider.check_health.return_value = {
+        "status": "unhealthy",
+        "latency_ms": 2.5,
+        "status_code": 401,
+        "message": "Authentication failed — check API key",
+        "error_category": "auth_error",
+    }
+
+    with patch("amail.routes.health.get_provider", return_value=provider):
+        resp = client.get("/health/provider")
+
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["status"] == "unhealthy"
+    assert body["latency_ms"] == 2.5
+    assert body["status_code"] == 401
+    assert body["message"] == "Authentication failed — check API key"
+    assert body["error_category"] == "auth_error"
+    assert body["timestamp"]
+    assert "detail" not in body
+
+
+def test_provider_health_missing_key_returns_503_model_body() -> None:
+    """The provider's no-key result is exposed directly without a detail wrapper."""
+    provider = MagicMock()
+    provider.check_health.return_value = {
+        "status": "unhealthy",
+        "status_code": 503,
+        "message": "No API key configured",
+    }
+
+    with patch("amail.routes.health.get_provider", return_value=provider):
+        resp = client.get("/health/provider")
+
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["status"] == "unhealthy"
+    assert body["status_code"] == 503
+    assert body["message"] == "No API key configured"
+    assert body["timestamp"]
+    assert "detail" not in body
+
+
+# --- GET /health/webhook delegates to the active provider ---
 
 
 def test_health_webhook_configured_with_secret_and_routes() -> None:
-    """Verify /health/webhook reports configured when secret and routes exist."""
-    settings = MagicMock()
-    settings.resend_webhook_secret = "whsec_test"
+    """The provider reports configured when the secret and routes are present."""
+    provider = MagicMock()
+    provider.webhook_status.return_value = {
+        "webhook_secret_configured": True,
+        "routes_loaded": True,
+    }
 
-    with (
-        patch("amail.routes.health.get_settings", return_value=settings),
-        patch(
-            "amail.routes.health.load_routing_config",
-            return_value=RoutingConfig(domain="example.com"),
-        ),
-    ):
+    with patch("amail.routes.health.get_provider", return_value=provider):
         resp = client.get("/health/webhook")
 
     assert resp.status_code == 200
@@ -105,17 +144,19 @@ def test_health_webhook_configured_with_secret_and_routes() -> None:
     assert body["status"] == "configured"
     assert body["webhook_secret_configured"] is True
     assert body["routes_loaded"] is True
+    assert body["timestamp"]
+    provider.webhook_status.assert_called_once_with()
 
 
 def test_health_webhook_missing_routes() -> None:
-    """Verify /health/webhook reports missing_routes when no contract exists."""
-    settings = MagicMock()
-    settings.resend_webhook_secret = "whsec_test"
+    """The provider reports missing_routes when the routing contract is absent."""
+    provider = MagicMock()
+    provider.webhook_status.return_value = {
+        "webhook_secret_configured": True,
+        "routes_loaded": False,
+    }
 
-    with (
-        patch("amail.routes.health.get_settings", return_value=settings),
-        patch("amail.routes.health.load_routing_config", return_value=None),
-    ):
+    with patch("amail.routes.health.get_provider", return_value=provider):
         resp = client.get("/health/webhook")
 
     assert resp.status_code == 200
@@ -126,17 +167,14 @@ def test_health_webhook_missing_routes() -> None:
 
 
 def test_health_webhook_missing_secret() -> None:
-    """Verify /health/webhook reports missing_secret when the secret is absent."""
-    settings = MagicMock()
-    settings.resend_webhook_secret = ""
+    """The provider reports missing_secret when the webhook secret is absent."""
+    provider = MagicMock()
+    provider.webhook_status.return_value = {
+        "webhook_secret_configured": False,
+        "routes_loaded": True,
+    }
 
-    with (
-        patch("amail.routes.health.get_settings", return_value=settings),
-        patch(
-            "amail.routes.health.load_routing_config",
-            return_value=RoutingConfig(domain="example.com"),
-        ),
-    ):
+    with patch("amail.routes.health.get_provider", return_value=provider):
         resp = client.get("/health/webhook")
 
     assert resp.status_code == 200

@@ -14,7 +14,6 @@ from tenacity import (
     wait_exponential,
 )
 
-from amail.config import get_settings
 from amail.config.routing import load_routing_config
 from amail.logging_config import get_logger
 from amail.providers.resend.errors import (
@@ -23,6 +22,7 @@ from amail.providers.resend.errors import (
     ResendRateLimitError,
     ResendServerError,
 )
+from amail.providers.resend.settings import get_resend_settings
 
 log = get_logger(__name__)
 
@@ -43,11 +43,9 @@ class ResendSender:
     NON_RETRYABLE_ERRORS = (400, 401, 403, 404)
 
     def __init__(self) -> None:
-        settings = get_settings()
-        resend.api_key = settings.resend_api_key
+        resend.api_key = get_resend_settings().api_key
         # Configure 10s timeout (default is 30s)
         resend.default_http_client = RequestsClient(timeout=10)
-        self.settings = settings
 
     def send(
         self,

@@ -1,15 +1,19 @@
 """Inbound email handling for the Resend provider."""
 
+import json
 import time
+from collections.abc import Mapping
 from html import escape
 from typing import Any
 
 import resend
 
-from amail.config import get_settings
 from amail.config.routing import load_routing_config
+from amail.contracts.receiver import WebhookVerificationError
+from amail.contracts.sender import EmailSender
 from amail.logging_config import get_logger
 from amail.providers.resend.sender import ResendSender
+from amail.providers.resend.settings import get_resend_settings
 
 log = get_logger(__name__)
 
@@ -17,9 +21,60 @@ log = get_logger(__name__)
 class ResendReceiver:
     """Receive Resend webhooks and forward matching emails."""
 
-    def __init__(self, sender: ResendSender | None = None) -> None:
-        self.settings = get_settings()
+    def __init__(self, sender: EmailSender | None = None) -> None:
+        self.settings = get_resend_settings()
         self.sender = sender or ResendSender()
+
+    def handle(self, raw_body: bytes, headers: Mapping[str, str]) -> dict[str, Any]:
+        """
+        Verify the Svix signature and process a raw Resend webhook.
+
+        Verification uses the same payload, id, timestamp, signature and secret
+        that the Resend SDK documents. Header names are matched
+        case-insensitively so the receiver works with any HTTP server.
+
+        Args:
+            raw_body: The unparsed request body.
+            headers: HTTP headers carrying the ``svix-id``, ``svix-timestamp``
+                and ``svix-signature`` values.
+
+        Returns:
+            The outcome from :meth:`receive`.
+
+        Raises:
+            WebhookVerificationError: If the headers are missing, the signature
+                does not match or the body is not valid JSON.
+
+        """
+        normalized = {key.lower(): value for key, value in headers.items()}
+        svix_id = normalized.get("svix-id")
+        svix_timestamp = normalized.get("svix-timestamp")
+        svix_signature = normalized.get("svix-signature")
+        if svix_id is None or svix_timestamp is None or svix_signature is None:
+            raise WebhookVerificationError("Missing Svix webhook headers")
+
+        try:
+            verify_options: resend.VerifyWebhookOptions = {
+                "payload": raw_body.decode("utf-8"),
+                "headers": {
+                    "id": svix_id,
+                    "timestamp": svix_timestamp,
+                    "signature": svix_signature,
+                },
+                "webhook_secret": self.settings.webhook_secret,
+            }
+            resend.Webhooks.verify(verify_options)
+        except Exception as e:
+            raise WebhookVerificationError(
+                "Webhook signature verification failed"
+            ) from e
+
+        try:
+            payload = json.loads(raw_body)
+        except Exception as e:
+            raise WebhookVerificationError("Invalid webhook payload") from e
+
+        return self.receive(payload)
 
     def receive(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Process an inbound webhook payload and return the outcome."""

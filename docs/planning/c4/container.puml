@@ -1,0 +1,24 @@
+@startuml
+!include <C4/C4_Container>
+
+title Amail — Containers
+
+Person(dev, "Application developer")
+Person(operator, "Service operator")
+
+System_Boundary(amail, "Amail") {
+  Container(api, "Amail API", "Python 3.11+, FastAPI, uvicorn", "HTTP surface, validation, provider orchestration")
+  ContainerDb(config, "Routing contract", "YAML", "Domain, inbound rules, fallback targets")
+}
+
+System_Ext(resend, "Resend", "Delivery and inbound events")
+System_Ext(secrets, "Secret manager", "API keys and webhook secret")
+
+Rel(dev, api, "POST /send, /send/batch", "HTTPS / JSON")
+Rel(operator, api, "Deploys and probes", "HTTPS")
+Rel(api, config, "Loads once per process")
+Rel(api, resend, "Sends and fetches content", "HTTPS API")
+Rel(resend, api, "Posts /receive webhook", "HTTPS")
+Rel(api, secrets, "Reads env at startup")
+
+@enduml

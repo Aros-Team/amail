@@ -54,16 +54,11 @@ def test_batch_report_with_none_recipient() -> None:
 
 
 @pytest.fixture
-def mock_settings() -> MagicMock:
-    """Create a mocked Settings object with known values."""
+def mock_resend_settings() -> MagicMock:
+    """Create a mocked ResendSettings object with known values."""
     settings = MagicMock()
-    settings.resend_api_key = "re_test_key"
-    settings.resend_webhook_secret = "whsec_test"
-    settings.admin_email = "admin@test.example.com"
-    settings.email_provider = "resend"
-    settings.environment = "test"
-    settings.version = "1.0.0"
-    settings.log_level = "INFO"
+    settings.api_key = "re_test_key"
+    settings.webhook_secret = "whsec_test"
     return settings
 
 
@@ -76,7 +71,7 @@ def mock_sender() -> MagicMock:
 
 
 def test_webhook_forward_escapes_from_email(
-    mock_settings: MagicMock, mock_sender: MagicMock
+    mock_resend_settings: MagicMock, mock_sender: MagicMock
 ) -> None:
     """Verify receive() escapes HTML in from_email within the forwarded subject."""
     from amail.config.routing import InboundRule, RoutingConfig
@@ -98,8 +93,8 @@ def test_webhook_forward_escapes_from_email(
 
     with (
         patch(
-            "amail.providers.resend.receiver.get_settings",
-            return_value=mock_settings,
+            "amail.providers.resend.receiver.get_resend_settings",
+            return_value=mock_resend_settings,
         ),
         patch(
             "amail.providers.resend.receiver.ResendSender",
@@ -120,7 +115,7 @@ def test_webhook_forward_escapes_from_email(
 
 
 def test_webhook_forward_escapes_subject(
-    mock_settings: MagicMock, mock_sender: MagicMock
+    mock_resend_settings: MagicMock, mock_sender: MagicMock
 ) -> None:
     """Verify receive() escapes HTML in subject within the forwarded subject."""
     from amail.config.routing import InboundRule, RoutingConfig
@@ -142,8 +137,8 @@ def test_webhook_forward_escapes_subject(
 
     with (
         patch(
-            "amail.providers.resend.receiver.get_settings",
-            return_value=mock_settings,
+            "amail.providers.resend.receiver.get_resend_settings",
+            return_value=mock_resend_settings,
         ),
         patch(
             "amail.providers.resend.receiver.ResendSender",
