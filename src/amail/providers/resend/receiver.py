@@ -8,12 +8,12 @@ from typing import Any
 
 import resend
 
-from amail.config import get_settings
 from amail.config.routing import load_routing_config
 from amail.contracts.receiver import WebhookVerificationError
 from amail.contracts.sender import EmailSender
 from amail.logging_config import get_logger
 from amail.providers.resend.sender import ResendSender
+from amail.providers.resend.settings import get_resend_settings
 
 log = get_logger(__name__)
 
@@ -22,7 +22,7 @@ class ResendReceiver:
     """Receive Resend webhooks and forward matching emails."""
 
     def __init__(self, sender: EmailSender | None = None) -> None:
-        self.settings = get_settings()
+        self.settings = get_resend_settings()
         self.sender = sender or ResendSender()
 
     def handle(self, raw_body: bytes, headers: Mapping[str, str]) -> dict[str, Any]:
@@ -61,7 +61,7 @@ class ResendReceiver:
                     "timestamp": svix_timestamp,
                     "signature": svix_signature,
                 },
-                "webhook_secret": self.settings.resend_webhook_secret,
+                "webhook_secret": self.settings.webhook_secret,
             }
             resend.Webhooks.verify(verify_options)
         except Exception as e:

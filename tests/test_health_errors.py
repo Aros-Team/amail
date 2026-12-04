@@ -21,18 +21,24 @@ class _StatusError(Exception):
 def _settings(
     api_key: str = "re_test_key", webhook_secret: str = ""
 ) -> SimpleNamespace:
-    """Build the subset of settings the Resend provider reads."""
+    """Build the subset of Resend settings the Resend provider reads."""
     return SimpleNamespace(
-        resend_api_key=api_key,
-        resend_webhook_secret=webhook_secret,
+        api_key=api_key,
+        webhook_secret=webhook_secret,
     )
 
 
 def _make_provider(api_key: str = "re_test_key") -> ResendProvider:
     """Build a ResendProvider without touching the real settings."""
-    with patch(
-        "amail.providers.resend.sender.get_settings",
-        return_value=_settings(api_key),
+    with (
+        patch(
+            "amail.providers.resend.sender.get_resend_settings",
+            return_value=_settings(api_key),
+        ),
+        patch(
+            "amail.providers.resend.receiver.get_resend_settings",
+            return_value=_settings(api_key),
+        ),
     ):
         return ResendProvider()
 
@@ -41,7 +47,7 @@ def _check_health_failure(exc: Exception) -> dict[str, Any]:
     """Run the provider health probe with the SDK raising *exc*."""
     with (
         patch(
-            "amail.providers.resend.provider.get_settings",
+            "amail.providers.resend.provider.get_resend_settings",
             return_value=_settings(),
         ),
         patch("resend.Domains.list", side_effect=exc),
@@ -56,7 +62,7 @@ def test_check_health_reports_healthy_with_latency_and_status() -> None:
     """A successful Domains.list call reports healthy with measured latency."""
     with (
         patch(
-            "amail.providers.resend.provider.get_settings",
+            "amail.providers.resend.provider.get_resend_settings",
             return_value=_settings(),
         ),
         patch("resend.Domains.list", return_value={"data": []}) as domains_list,
@@ -76,7 +82,7 @@ def test_check_health_missing_api_key_returns_503_without_probing() -> None:
     """An empty API key reports unhealthy and never calls the SDK."""
     with (
         patch(
-            "amail.providers.resend.provider.get_settings",
+            "amail.providers.resend.provider.get_resend_settings",
             return_value=_settings(api_key=""),
         ),
         patch("resend.Domains.list") as domains_list,
@@ -160,7 +166,7 @@ def test_webhook_status_configured_secret_and_routes() -> None:
     """A secret plus a routing contract reports both flags as true."""
     with (
         patch(
-            "amail.providers.resend.provider.get_settings",
+            "amail.providers.resend.provider.get_resend_settings",
             return_value=_settings(webhook_secret="whsec_test"),
         ),
         patch(
@@ -180,7 +186,7 @@ def test_webhook_status_missing_secret() -> None:
     """An absent secret reports webhook_secret_configured as false."""
     with (
         patch(
-            "amail.providers.resend.provider.get_settings",
+            "amail.providers.resend.provider.get_resend_settings",
             return_value=_settings(webhook_secret=""),
         ),
         patch(
@@ -200,7 +206,7 @@ def test_webhook_status_missing_routes() -> None:
     """An absent routing contract reports routes_loaded as false."""
     with (
         patch(
-            "amail.providers.resend.provider.get_settings",
+            "amail.providers.resend.provider.get_resend_settings",
             return_value=_settings(webhook_secret="whsec_test"),
         ),
         patch(

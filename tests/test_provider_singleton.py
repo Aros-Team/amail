@@ -26,14 +26,14 @@ class TestProviderSingleton:
         p2 = get_provider("mock")
         assert p1 is p2
 
-    @patch("amail.providers.resend.sender.get_settings")
+    @patch("amail.providers.resend.sender.get_resend_settings")
     def test_resend_api_key_set_once_not_repeatedly(
-        self, mock_get_settings: MagicMock
+        self, mock_get_resend_settings: MagicMock
     ) -> None:
         """resend.api_key should be set during init, not re-mutated every call."""
         import resend
 
-        mock_get_settings.return_value = MagicMock(resend_api_key="test-key")
+        mock_get_resend_settings.return_value = MagicMock(api_key="test-key")
 
         provider1 = get_provider("resend")
         assert resend.api_key == "test-key"
@@ -44,8 +44,8 @@ class TestProviderSingleton:
 
     def test_resend_sdk_timeout_configured_to_10s(self) -> None:
         """ResendSender must configure the SDK HTTP client timeout to 10s."""
-        with patch("amail.providers.resend.sender.get_settings") as mock_settings:
-            mock_settings.return_value = MagicMock(resend_api_key="test-key")
+        with patch("amail.providers.resend.sender.get_resend_settings") as settings:
+            settings.return_value = MagicMock(api_key="test-key")
             get_provider("resend")
             # The Resend SDK stores its HTTP client on the module level
             import resend

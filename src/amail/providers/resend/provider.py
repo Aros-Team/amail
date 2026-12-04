@@ -5,12 +5,12 @@ from typing import Any
 
 import resend
 
-from amail.config import get_settings
 from amail.config.routing import load_routing_config
 from amail.logging_config import get_logger
 from amail.providers.base import EmailProvider
 from amail.providers.resend.receiver import ResendReceiver
 from amail.providers.resend.sender import ResendSender
+from amail.providers.resend.settings import get_resend_settings
 
 log = get_logger(__name__)
 
@@ -83,8 +83,8 @@ class ResendProvider(EmailProvider):
             failure it also carries ``message`` and ``error_category``.
 
         """
-        settings = get_settings()
-        if not settings.resend_api_key:
+        settings = get_resend_settings()
+        if not settings.api_key:
             return {
                 "status": "unhealthy",
                 "status_code": 503,
@@ -134,6 +134,6 @@ class ResendProvider(EmailProvider):
 
         """
         return {
-            "webhook_secret_configured": bool(get_settings().resend_webhook_secret),
+            "webhook_secret_configured": bool(get_resend_settings().webhook_secret),
             "routes_loaded": load_routing_config() is not None,
         }

@@ -32,7 +32,7 @@ _EMAIL_RECEIVED: dict[str, Any] = {
 
 def _settings() -> MagicMock:
     settings = MagicMock()
-    settings.resend_webhook_secret = _WEBHOOK_SECRET
+    settings.webhook_secret = _WEBHOOK_SECRET
     return settings
 
 
@@ -70,7 +70,7 @@ def test_resend_handle_valid_signature_forwards_via_injected_sender() -> None:
 
     with (
         patch(
-            "amail.providers.resend.receiver.get_settings",
+            "amail.providers.resend.receiver.get_resend_settings",
             return_value=_settings(),
         ),
         patch(
@@ -101,7 +101,7 @@ def test_resend_handle_invalid_signature_raises_verification_error() -> None:
     headers["svix-signature"] = "v1,deadbeef"
 
     with patch(
-        "amail.providers.resend.receiver.get_settings",
+        "amail.providers.resend.receiver.get_resend_settings",
         return_value=_settings(),
     ):
         receiver = ResendReceiver(sender=_sender())
@@ -117,7 +117,7 @@ def test_resend_handle_missing_signature_raises_verification_error() -> None:
     del headers["svix-signature"]
 
     with patch(
-        "amail.providers.resend.receiver.get_settings",
+        "amail.providers.resend.receiver.get_resend_settings",
         return_value=_settings(),
     ):
         receiver = ResendReceiver(sender=_sender())
@@ -132,7 +132,7 @@ def test_resend_handle_invalid_json_raises_verification_error() -> None:
 
     with (
         patch(
-            "amail.providers.resend.receiver.get_settings",
+            "amail.providers.resend.receiver.get_resend_settings",
             return_value=_settings(),
         ),
         patch("resend.Webhooks.verify", new=MagicMock()),
@@ -165,7 +165,7 @@ def test_resend_provider_injects_its_sender_into_receiver() -> None:
     with (
         patch("amail.providers.resend.provider.ResendSender") as sender_cls,
         patch(
-            "amail.providers.resend.receiver.get_settings",
+            "amail.providers.resend.receiver.get_resend_settings",
             return_value=_settings(),
         ),
     ):

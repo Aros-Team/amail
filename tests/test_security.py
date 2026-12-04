@@ -247,14 +247,15 @@ def test_provider_health_invalid_key_returns_503() -> None:
 
 
 def test_resend_api_key_not_reassigned_after_init() -> None:
-    """ResendSender init must set resend.api_key from settings exactly once."""
+    """ResendSender init must set resend.api_key from provider settings once."""
     from amail.providers.resend.sender import ResendSender
 
     mock_settings = MagicMock()
-    mock_settings.resend_api_key = "re_readonly_test_key"
+    mock_settings.api_key = "re_readonly_test_key"
 
     with patch(
-        "amail.providers.resend.sender.get_settings", return_value=mock_settings
+        "amail.providers.resend.sender.get_resend_settings",
+        return_value=mock_settings,
     ):
         import resend
 
