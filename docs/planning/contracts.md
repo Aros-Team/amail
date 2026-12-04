@@ -22,7 +22,9 @@
   Body: `to` (one email or list), `subject`, `body`, optional `cc`, `bcc`,
   `reply_to`, `from_email`.
 - **Response:** `EmailResponse` — `success`, `message`, optional `email_id`,
-  `request_id`, `to`. The service returns `success=false` for provider failures;
+  `request_id`, `to`, `provider`. `provider` names the sender that handled the
+  send when failover is configured; it is `null` for a plain provider without a
+  failover composite. The service returns `success=false` for provider failures;
   it does not raise for them.
 - **Errors:** `401` invalid or missing API key, `422` validation,
   `429` rate limit with `Retry-After`, `500` unexpected.
@@ -34,7 +36,8 @@
 - **Request:** `POST /api/v1/send/batch`, header `X-API-Key`.
   Body: `emails` (max 25 by default, `AMAIL_MAX_BATCH_SIZE`), `parallel`,
   `continue_on_error`.
-- **Response:** `BatchReport` with per-email results and counts.
+- **Response:** `BatchReport` with per-email results and counts. Each entry is an
+  `EmailResponse` and carries the same `provider` field as a single send.
 - **Behavior:** best-effort. When some sends fail and `ADMIN_EMAIL` is set, an
   HTML failure report is sent through the active sender.
 - **Errors:** same as send, plus `413` for an oversized request body.
@@ -65,6 +68,9 @@
   same domain for sending (one SPF record including both and one DKIM selector
   each), but only one owns the inbound MX for a name. Use subdomains for
   separate inbound paths.
+- **No inbound failover:** `EMAIL_FALLBACK_PROVIDERS` is an outbound-only
+  setting. The receive route always uses the active provider's receiver; if that
+  provider is down, inbound mail is not delivered by a fallback.
 
 ## 5. Mailgun provider transport
 
@@ -174,6 +180,36 @@ EmailReceiver.receive(payload: dict) -> dict
   `EMAIL_PROVIDER`.
 - Adding a provider must not change routes or services; it adds a package and an
   ADR when it changes a cross-cutting decision.
+
+### Outbound failover (optional)
+
+`EMAIL_FALLBACK_PROVIDERS` is a comma-separated, ordered list of provider names.
+`EMAIL_PROVIDER` is the primary; the listed providers are tried in order after
+it. Empty (the default) means no failover: `get_sender()` returns the active
+provider's sender. A configured list makes `get_sender()` return a
+`FailoverSender` composite. Entries are trimmed, empty values dropped, duplicates
+removed and the primary excluded; an unknown name raises `ValueError` from
+`get_provider` at construction, a configuration error rather than a silent skip.
+
+- **Failover triggers:** quota (`402`, or `403` with `quota`, `credit` or
+  `limit` in the message, `quota_exceeded`), authentication (`401`/`403`), rate
+  limit (`429`, `rate_limit`), connection errors (`connection_error`) and `5xx`
+  (`server_error`).
+- **No failover:** validation (`validation_error`), other client errors and
+  unknown errors are raised immediately on the primary.
+- **Retry budget:** the primary uses `max_attempts` (3 by default); each fallback
+  gets one attempt (`max_attempts=1`). When every provider fails, the last error
+  is raised unchanged.
+- **Result:** the winning result gains a `provider` key naming who sent it; the
+  service maps it to `EmailResponse.provider` and the batch results keep it per
+  email.
+- **Duplicates:** a timeout or `5xx` after the provider accepted the message is
+  ambiguous, so the fallback can deliver a second copy. Failover is
+  at-least-once on those paths; callers that cannot tolerate duplicates leave
+  `EMAIL_FALLBACK_PROVIDERS` empty.
+- **Inbound:** never fails over. See section 4.
+
+The decision is ADR-007.
 
 ## 8. Routing contract
 

@@ -101,6 +101,10 @@ Rules:
   `duration_ms` for external calls, no secrets or full bodies.
 - **Errors**: hierarchy rooted at `EmailError`; providers map SDK failures to
   retryable and non-retryable types; routes translate to HTTP.
+- **Delivery**: outbound sends go through `get_sender()`, which wraps the active
+  provider and the ordered `EMAIL_FALLBACK_PROVIDERS` in a `FailoverSender` when
+  fallbacks are configured. Inbound always uses the active provider's receiver;
+  there is no inbound failover (ADR-007).
 - **Authentication**: `X-API-Key` on send endpoints, constant-time comparison;
   the webhook uses the provider transport signature and no API key (Resend:
   Svix; Mailgun: HMAC-SHA256 over `timestamp + token`).

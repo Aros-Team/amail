@@ -17,6 +17,7 @@ nav:
       - 004 Two-stage harness: planning/adr/004-adopt-two-stage-harness.md
       - 005 Provider-owned inbound: planning/adr/005-provider-owned-inbound-contract.md
       - 006 Mailgun second provider: planning/adr/006-adopt-mailgun-second-provider.md
+      - 007 Outbound failover: planning/adr/007-outbound-provider-failover.md
   - Harness:
       - Architecture: harness/architecture.md
       - Development: harness/development.md

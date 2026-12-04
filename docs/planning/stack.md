@@ -71,6 +71,12 @@ otherwise. Cloud Run dictates the operational shape:
 Configuration is environment-based; secrets never live in the repository. The
 Dockerfile reads `AMAIL_WORKERS` for self-hosted deployments.
 
+Delivery settings: `EMAIL_PROVIDER` selects the active provider. The optional
+`EMAIL_FALLBACK_PROVIDERS` is a comma-separated, ordered list of providers tried
+after the primary when an outbound send hits a failover-eligible error; empty
+keeps the single-provider path (ADR-007). Inbound never fails over: the receive
+route always uses the active provider's receiver.
+
 ## 7. Deliberate omissions
 
 - **Database or ORM** — nothing to persist; configuration and routing are enough.
@@ -81,5 +87,6 @@ Dockerfile reads `AMAIL_WORKERS` for self-hosted deployments.
 
 ## 8. Pending decisions
 
-- Outbound failover between providers: automatic versus operator-driven switch
-  (inbound stays single-provider per domain).
+- None. Outbound failover was decided on 2026-12-04 (ADR-007): optional and off by
+  default, enabled by the ordered `EMAIL_FALLBACK_PROVIDERS` list; inbound stays
+  single-provider per domain.

@@ -5,22 +5,40 @@ actor "Client" as C
 participant "routes/messages" as R
 participant "EmailService" as S
 participant "EmailSender" as P
-participant "Resend API" as X
+participant "Provider API" as X
 
 C -> R : POST /api/v1/send (X-API-Key)
 R -> R : require_api_key, rate limit, validate
 R -> S : send(EmailRequest)
 S -> P : send_with_retry(to, subject, text, options)
-P -> X : POST /emails
-X --> P : id, request_id
-P --> S : result
-S --> R : EmailResponse(success=true)
+P -> X : POST /emails (primary, max_attempts)
+alt provider accepts
+  X --> P : id, request_id
+else failover-eligible error
+  X --> P : quota, auth, 429, connection or 5xx
+  opt EMAIL_FALLBACK_PROVIDERS is set
+    P -> P : should_failover(error) is true
+    P -> X : next provider.send_with_retry(max_attempts=1)
+    X --> P : id and request_id, or the last error
+  end
+else validation or unknown error
+  X --> P : error (no failover)
+end
+P --> S : result + provider
+S --> R : EmailResponse(success=true, provider=name)
 R --> C : 200
 
 note over S
   Provider failures are caught and returned as
   EmailResponse(success=false); the service never raises
   for a send failure.
+end note
+
+note over P
+  Failover is opt-in and ordered: EMAIL_PROVIDER is the
+  primary, EMAIL_FALLBACK_PROVIDERS the fallbacks. The
+  primary keeps max_attempts, each fallback one attempt.
+  An ambiguous timeout or 5xx can duplicate a send.
 end note
 
 @enduml

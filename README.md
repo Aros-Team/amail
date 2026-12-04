@@ -56,6 +56,7 @@ production.
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `EMAIL_PROVIDER` | No | `resend` | Active provider: `resend`, `mailgun` or `mock` |
+| `EMAIL_FALLBACK_PROVIDERS` | No | — | Comma-separated providers tried in order after `EMAIL_PROVIDER` on quota (`402`, or `403` with quota/credit/limit), auth (`401`/`403`), rate limit (`429`), connection and `5xx` errors. Validation and unknown errors do not fail over. Outbound only; inbound MX stays with one provider. See [ADR-007](docs/planning/adr/007-outbound-provider-failover.md) |
 | `RESEND_API_KEY` | Yes | — | Resend API key (starts with `re_`). See [Resend setup](docs/providers/resend.md) |
 | `RESEND_WEBHOOK_SECRET` | Yes* | — | Webhook signing secret (starts with `whsec_`) for inbound email verification |
 | `MAILGUN_API_KEY` | Yes** | — | Mailgun private API key (starts with `key-`). See [Mailgun setup](docs/providers/mailgun.md) |
@@ -66,6 +67,13 @@ production.
 
 *Required for inbound email forwarding with Resend.
 **Required only when `EMAIL_PROVIDER=mailgun`.
+
+Failover is opt-in and ordered: leave `EMAIL_FALLBACK_PROVIDERS` empty for the
+single-provider behavior. When set, the primary keeps its retry budget and each
+fallback gets one attempt; a successful response names the sending provider in
+`provider` (also per email in batch results). A timeout or `5xx` after the
+provider accepted the message can duplicate a send when the fallback also
+succeeds. Inbound does not fail over: MX records point to one provider.
 
 #### Inbound Routing
 

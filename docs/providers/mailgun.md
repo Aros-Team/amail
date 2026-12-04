@@ -1,9 +1,10 @@
 # Mailgun Provider Setup
 
 Mailgun is the optional second email provider for Amail. Resend stays the
-default; Mailgun is selected with `EMAIL_PROVIDER=mailgun`. This guide covers
-the free plan, API credentials, domain verification, inbound routes and webhook
-signing.
+default; Mailgun is selected with `EMAIL_PROVIDER=mailgun`, or listed in
+`EMAIL_FALLBACK_PROVIDERS` as an ordered outbound fallback. This guide covers
+the free plan, API credentials, domain verification, inbound routes, webhook
+signing and failover.
 
 The integration decision is recorded in
 [ADR-006](../planning/adr/006-adopt-mailgun-second-provider.md).
@@ -139,6 +140,7 @@ MAILGUN_REGION=us            # or eu
 | Variable | Required | Description |
 | --- | --- | --- |
 | `EMAIL_PROVIDER` | Yes | Set to `mailgun` to activate the provider |
+| `EMAIL_FALLBACK_PROVIDERS` | No | Comma-separated fallbacks, tried in order after the primary; outbound only |
 | `MAILGUN_API_KEY` | Yes | Private API key, used for Basic auth |
 | `MAILGUN_DOMAIN` | Yes | Verified sending domain, also used in the send URL |
 | `MAILGUN_WEBHOOK_SIGNING_KEY` | Yes* | HTTP webhook signing key |
@@ -207,14 +209,46 @@ curl -X POST http://localhost:8000/api/v1/send \
   }'
 ```
 
-## 8. Limitations
+## 8. Outbound Failover (Optional)
+
+Either provider can be the primary or the fallback. Mailgun is primary when
+`EMAIL_PROVIDER=mailgun`; to use it as a fallback, keep Resend (or another
+provider) as `EMAIL_PROVIDER` and list Mailgun in `EMAIL_FALLBACK_PROVIDERS`.
+
+```
+EMAIL_PROVIDER=resend
+EMAIL_FALLBACK_PROVIDERS=mailgun
+```
+
+- **Order:** the list is comma-separated and tried in order after the primary.
+  Empty means no failover.
+- **Triggers:** quota exhaustion (`402`, or `403` with `quota`, `credit` or
+  `limit` in the message), authentication (`401`/`403`), rate limit (`429`),
+  connection failures and `5xx`.
+- **No failover:** validation and unknown errors stay with the current provider.
+- **Retry budget:** the primary keeps `max_attempts` (3 by default); Mailgun as a
+  fallback gets one attempt.
+- **Duplicates:** a timeout or `5xx` after Mailgun accepted the message is
+  ambiguous; the fallback may deliver a second copy. The 100 emails/day quota
+  still applies to any fallback traffic.
+- **Inbound:** never fails over. MX records point to one provider. Mailgun
+  receives only on the name or subdomain whose MX it owns; on a shared sending
+  domain it is outbound-only.
+
+ADR-007 records the decision.
+
+## 9. Limitations
 
 - **Attachments are not forwarded.** The receiver forwards `body-html` or
   `body-plain` only; attachment parts are dropped.
 - **One inbound route on the free plan.** A second address or domain needs a
   paid plan or a broader catch-all expression.
-- **100 emails/day.** Batch sends count against the same quota.
+- **100 emails/day.** Batch sends and fallback traffic count against the same
+  quota; when Mailgun is the primary, exhaustion triggers failover to a
+  configured fallback.
 - **15-minute replay window.** A webhook delayed by more than 15 minutes is
   rejected and the message is not forwarded.
-- **No automatic failover.** Switching to Mailgun, and back to Resend, is an
-  environment change plus a restart.
+- **Failover is outbound only.** Switching the primary provider is still an
+  environment change plus a restart, while `EMAIL_FALLBACK_PROVIDERS` covers
+  quota, auth, rate-limit, connection and `5xx` failures within a send. Inbound
+  stays with one MX owner.

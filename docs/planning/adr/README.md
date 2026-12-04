@@ -23,6 +23,7 @@
 | 004 | Adopt the two-stage harness | accepted | 2026-12-04 |
 | 005 | Provider-owned inbound webhook contract | accepted | 2026-12-04 |
 | 006 | Adopt Mailgun as the second provider | accepted | 2026-12-04 |
+| 007 | Outbound provider failover | accepted | 2026-12-04 |
 
 ## Template
 

@@ -75,8 +75,9 @@ sending domain, one inbound route and no credit card.
 - **Limitation:** both providers can authenticate the same domain for sending,
   but the inbound MX belongs to one provider. Receiving is single-provider per
   domain; failover is outbound-only.
-- **Follow-up:** automatic failover between Resend and Mailgun is still an open
-  question; today the switch is `EMAIL_PROVIDER` plus a restart.
+- **Follow-up:** automatic failover between Resend and Mailgun was an open
+  question here; it is resolved by ADR-007 (optional ordered outbound failover,
+  off by default, inbound still single-provider).
 - **Implemented:** ACT-01 added the sender and settings, ACT-02 the receiver, and
   ACT-03 this decision plus the provider guide and planning updates.
 

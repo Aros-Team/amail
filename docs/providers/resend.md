@@ -1,7 +1,8 @@
 # Resend Provider Setup
 
-Resend is the primary email provider for Amail. This guide covers account
-setup, API keys, domain verification, and webhook configuration.
+Resend is the default email provider for Amail. This guide covers account
+setup, API keys, domain verification, webhook configuration and optional
+outbound failover.
 
 ## 1. Create a Resend Account
 
@@ -130,11 +131,41 @@ Expected response:
 }
 ```
 
+## 6. Outbound Failover (Optional)
+
+Either provider can be the primary or the fallback. Resend is primary when
+`EMAIL_PROVIDER=resend`; to use it as a fallback, keep another provider as
+`EMAIL_PROVIDER` and list Resend in `EMAIL_FALLBACK_PROVIDERS`.
+
+```
+EMAIL_PROVIDER=mailgun
+EMAIL_FALLBACK_PROVIDERS=resend
+```
+
+- **Order:** `EMAIL_FALLBACK_PROVIDERS` is a comma-separated list tried in order
+  after the primary. Empty means no failover.
+- **Triggers:** quota exhaustion (`402`, or `403` with `quota`, `credit` or
+  `limit` in the message), authentication (`401`/`403`), rate limit (`429`),
+  connection failures and `5xx`.
+- **No failover:** validation and unknown errors stay with the current provider,
+  so a bad payload is not retried elsewhere.
+- **Retry budget:** the primary keeps `max_attempts` (3 by default); each
+  fallback gets one attempt.
+- **Duplicates:** a timeout or `5xx` after Resend accepted the message is
+  ambiguous; the fallback may deliver a second copy. Leave the fallback list
+  empty if duplicates are unacceptable.
+- **Inbound:** never fails over. MX records for a name point to one provider. If
+  Resend owns them, it stays the inbound owner; another provider can share the
+  domain for outbound only, or receive on a subdomain.
+
+The decision is [ADR-007](../planning/adr/007-outbound-provider-failover.md).
+
 ## Environment Variables Summary
 
 ```
 RESEND_API_KEY=re_xxxxx            # Required for sending
 RESEND_WEBHOOK_SECRET=whsec_xxxxx  # Required for inbound
 EMAIL_PROVIDER=resend              # Default, can be omitted
+EMAIL_FALLBACK_PROVIDERS=mailgun   # Optional, ordered outbound failover
 ADMIN_EMAIL=admin@example.com      # Optional, for batch failure reports
 ```

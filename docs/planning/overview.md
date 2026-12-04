@@ -9,7 +9,8 @@ Amail is a lightweight, self-hosted email microservice. It exposes a REST API to
 send single and batch emails, receives inbound email through a provider webhook,
 and forwards accepted inbound messages to configured destinations. Resend is the
 default provider; Mailgun is an optional second provider (ADR-006); the Mock
-provider runs without credentials.
+provider runs without credentials. Sends can optionally fail over from the
+primary to ordered fallbacks (ADR-007); inbound stays single-provider.
 
 It exists so that a small team or product can own its email surface without
 running a mail server, a database or a mailbox store. Everything is stateless:
@@ -26,7 +27,8 @@ configuration comes from the environment and a declarative YAML contract.
 
 ## 3. Goals
 
-- Reliable delivery: retries, typed error classification, best-effort batches.
+- Reliable delivery: retries, typed error classification, best-effort batches,
+  and optional ordered outbound failover (ADR-007).
 - Observable behavior: structured logs with `request_id` and `duration_ms`.
 - Extensible providers: registry plus Protocol contracts; swap by env var.
 - Minimal surface: no database, no storage, no templates.
@@ -70,6 +72,8 @@ The foundation is successful when:
 
 ## 7. Open questions
 
-- Should outbound failover between providers be automatic or an operator action?
+- Outbound failover was resolved on 2026-12-04 (ADR-007): it is optional, off by
+  default, and enabled with the ordered `EMAIL_FALLBACK_PROVIDERS` list. Inbound
+  remains single-provider per domain because MX resolves to one host.
 - Should inbound attachment handling become part of the contract? Today only the
   message body is forwarded.
