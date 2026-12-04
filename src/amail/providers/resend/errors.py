@@ -26,6 +26,12 @@ class ResendRateLimitError(ResendAPIError):
 class ResendServerError(ResendAPIError):
     """Error raised when Resend reports a server-side failure."""
 
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message, status_code, "server_error")
+
 
 class ResendConnectionError(ResendAPIError):
     """Error raised when the connection to Resend fails."""
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message, status_code, "connection_error")

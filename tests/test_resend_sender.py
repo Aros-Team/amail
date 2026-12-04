@@ -6,7 +6,9 @@ import pytest
 
 from amail.providers.resend.errors import (
     ResendAPIError,
+    ResendConnectionError,
     ResendRateLimitError,
+    ResendServerError,
 )
 from amail.providers.resend.sender import ResendSender
 
@@ -97,3 +99,25 @@ def test_send_keeps_429_as_rate_limit() -> None:
 
     assert exc_info.value.error_type == "rate_limit"
     assert exc_info.value.status_code == 429
+
+
+def test_send_raises_connection_error_with_connection_error_type() -> None:
+    """A transport failure carries no status and declares connection_error."""
+    sender = _make_sender()
+
+    with pytest.raises(ResendConnectionError) as exc_info:
+        _send(sender, Exception("connection timed out"))
+
+    assert exc_info.value.error_type == "connection_error"
+    assert exc_info.value.status_code is None
+
+
+def test_send_raises_server_error_with_status_and_server_error_type() -> None:
+    """A 5xx failure keeps its status and declares server_error."""
+    sender = _make_sender()
+
+    with pytest.raises(ResendServerError) as exc_info:
+        _send(sender, FakeSDKError("unavailable", 503))
+
+    assert exc_info.value.error_type == "server_error"
+    assert exc_info.value.status_code == 503

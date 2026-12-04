@@ -16,7 +16,11 @@ from amail.exceptions import (
 )
 from amail.providers import get_sender
 from amail.providers.failover import FailoverSender, should_failover
-from amail.providers.resend.errors import ResendAPIError
+from amail.providers.resend.errors import (
+    ResendAPIError,
+    ResendConnectionError,
+    ResendServerError,
+)
 
 OK = {"id": "email-1", "request_id": "request-1"}
 
@@ -134,6 +138,19 @@ def test_send_does_not_fail_over_on_validation_error() -> None:
     assert fallback.send_calls == 0
 
 
+def test_send_fails_over_on_resend_connection_error() -> None:
+    """A real Resend transport failure moves the send to the fallback provider."""
+    primary = FakeSender("primary", [ResendConnectionError("timeout")])
+    fallback = FakeSender("fallback", [OK])
+    sender = FailoverSender([("primary", primary), ("fallback", fallback)])
+
+    result = _send(sender)
+
+    assert primary.send_calls == 1
+    assert fallback.send_calls == 1
+    assert result == {**OK, "provider": "fallback"}
+
+
 def test_send_visits_three_providers_in_order_and_raises_last_error() -> None:
     """With three providers the order holds and the final error surfaces."""
     rate_limit = EmailRateLimitError("slow down")
@@ -182,6 +199,8 @@ def test_send_with_retry_gives_primary_the_budget_and_fallbacks_one() -> None:
         (EmailConnectionError("down"), True),
         (EmailServerError("boom"), True),
         (ResendAPIError("quota", 402, "quota_exceeded"), True),
+        (ResendConnectionError("timeout"), True),
+        (ResendServerError("boom", 503), True),
         (EmailError("auth", 401), True),
         (EmailError("forbidden", 403), True),
         (EmailError("unavailable", 502), True),
@@ -196,6 +215,14 @@ def test_should_failover_classifies_typed_and_status_errors(
 ) -> None:
     """Typed errors, failover error types and failover statuses are accepted."""
     assert should_failover(error) is expected
+
+
+def test_resend_server_error_declares_server_error_type() -> None:
+    """A Resend server failure fails over and declares the server error type."""
+    error = ResendServerError("boom", 503)
+
+    assert should_failover(error) is True
+    assert error.error_type == "server_error"
 
 
 def test_get_sender_returns_the_plain_sender_without_fallbacks() -> None:
