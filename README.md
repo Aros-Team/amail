@@ -7,6 +7,32 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Container](https://img.shields.io/badge/container-ready-0ea5e9.svg)](https://github.com/aros-team/amail/pkgs/container/amail)
 
+## Features
+
+- **Send** a single plain-text email over JSON (`POST /api/v1/send`).
+- **Batch send** with per-email results and an optional admin failure report
+  (`POST /api/v1/send/batch`, 25 emails by default).
+- **Receive and forward** provider webhooks through a declarative routing
+  contract (`POST /api/v1/receive/{provider}`; `/api/v1/receive` is an alias for
+  the active provider).
+- **Two providers**: Resend (default) and Mailgun, selected with
+  `EMAIL_PROVIDER`.
+- **Optional outbound failover**: ordered `EMAIL_FALLBACK_PROVIDERS` on quota
+  exhaustion, authentication, rate limits, connection failures and provider
+  `5xx` errors.
+- **Per-send attribution**: `EmailResponse.provider` and batch results show which
+  provider delivered each email.
+- **Health checks**: liveness, provider connectivity and webhook readiness.
+- **Authentication and verification**: API key on send endpoints, Svix or HMAC
+  signature verification on inbound webhooks.
+- **Rate limiting** per endpoint group, configurable by environment.
+- **Structured logs** with `request_id` and `duration_ms`, no secrets or bodies.
+- **Stateless**: no database, no storage, no templates; runs on Cloud Run or any
+  container host.
+
+> Failover is outbound-only. Inbound stays with one provider per domain because
+> MX records resolve to a single host. Attachments are not forwarded.
+
 ## Quick Start
 
 ### Docker
