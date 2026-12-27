@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file.
 Releases follow the service version reported by the API (`app.version`).
 
+## [1.4.1](https://github.com/Aros-Team/amail/compare/v1.4.0...v1.4.1) (2026-12-04)
+
+
+### Documentation
+
+* **env:** document failover and worker settings ([728c816](https://github.com/Aros-Team/amail/commit/728c816b7e47d0d079651abc21172ad8ee6a1651))
+
 ## [1.4.0](https://github.com/Aros-Team/amail/compare/v1.3.2...v1.4.0) (2026-12-04)
 
 
